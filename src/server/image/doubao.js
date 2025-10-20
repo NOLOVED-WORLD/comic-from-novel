@@ -40,8 +40,16 @@ export async function generateImages({
     if (!prompt) throw new Error("Missing prompt for image generation");
     if (stream) throw new Error("Doubao streaming responses are not yet supported");
 
-    const promptPreview = prompt.length > 200 ? `${prompt.slice(0, 200)}…` : prompt;
-    const normalisedSize = typeof size === "string" ? size.toUpperCase() : env.doubao.defaultSize;
+    const promptPreview = prompt.length > 6000 ? `${prompt.slice(0, 6000)}…` : prompt;
+    const normalisedSize = (() => {
+        if (typeof size !== "string") return env.doubao.defaultSize;
+        const trimmed = size.trim();
+        if (/^\d+\s*[xX]\s*\d+$/.test(trimmed)) {
+            const [w, h] = trimmed.split(/[xX]/).map(part => part.trim());
+            return `${w}x${h}`;
+        }
+        return trimmed.toUpperCase();
+    })();
 
     log.info({
         size: normalisedSize,

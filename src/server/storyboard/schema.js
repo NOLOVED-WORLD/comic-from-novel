@@ -47,7 +47,7 @@ const PanelTransitionSchema = z.object({
 
 export const PanelSchema = z.object({
     id: z.string(),
-    beatId: z.string(), // 对应 narrativeOutline 中的节奏 ID
+    beatId: z.string(), // 对应该分镜所属的节奏/页面
     shot: z.enum(["ECU","CU","MCU","MS","FS","WS","OTS","BirdsEye","LowAngle","DutchAngle"]),
     focus: z.string(), // 镜头重点
     setting: z.object({
@@ -70,13 +70,31 @@ export const PanelSchema = z.object({
     transition: PanelTransitionSchema // 与前后画面的衔接
 });
 
+const PageContinuitySchema = z.object({
+    fromPrevious: z.string(),
+    toNext: z.string()
+});
+
+export const PageSchema = z.object({
+    id: z.string(),
+    beatId: z.string(),
+    title: z.string(),
+    summary: z.string(), // 页面要点与节奏
+    timeline: z.string(), // 长图从上到下的时间线描述
+    layout: z.string(), // 分镜在长图中的排布说明
+    mood: z.string(), // 页面整体氛围
+    continuity: PageContinuitySchema, // 与前后长图的衔接
+    size: z.literal("1080x5400").default("1080x5400"),
+    panels: z.array(PanelSchema).min(1).max(6)
+});
+
 export const NarrativeBeatSchema = z.object({
     id: z.string(),
     title: z.string(),
     summary: z.string(),
     conflict: z.string(),
     outcome: z.string(),
-    panels: z.array(z.string()).min(1) // 涉及的分镜 ID
+    pageIds: z.array(z.string()).min(1) // 涉及的长图 ID
 });
 
 export const StoryboardSchema = z.object({
@@ -87,7 +105,8 @@ export const StoryboardSchema = z.object({
     themes: z.array(z.string()).min(2),
     style: z.enum(["manga-bw","manga-color","cartoon","watercolor"]).default("manga-bw"),
     roles: z.array(RoleSchema).min(1),
-    narrativeOutline: z.array(NarrativeBeatSchema).min(3),
-    layout: z.enum(["2x3","3x3"]).default("2x3"),
-    panels: z.array(PanelSchema).min(4).max(12)
+    narrativeOutline: z.array(NarrativeBeatSchema).min(2),
+    layout: z.literal("vertical-scroll").default("vertical-scroll"),
+    pageSize: z.literal("1080x5400").default("1080x5400"),
+    pages: z.array(PageSchema).min(1).max(10)
 });

@@ -26,7 +26,7 @@ function stripNullFields(value) {
 
 export async function generateStoryboard(novel, style = "manga-bw", options = {}) {
     const {system, user, meta} = buildStoryboardPrompt(novel, style);
-    const defaultTemperature = Number.isFinite(env.storyboard.temperature) ? env.storyboard.temperature : 0.4;
+    const defaultTemperature = Number.isFinite(env.storyboard.temperature) ? env.storyboard.temperature : 0.5;
     const temperature = options.temperature ?? defaultTemperature;
     const {client, model, provider} = resolveStoryboardProvider(options);
 
@@ -57,8 +57,25 @@ export async function generateStoryboard(novel, style = "manga-bw", options = {}
         log.debug({ rawContent: message, provider }, "Storyboard raw content from provider");
 
         const json = stripNullFields(JSON.parse(message));
+        const outlineCount = Array.isArray(json?.narrativeOutline) ? json.narrativeOutline.length : 0;
+        const pageCountRaw = Array.isArray(json?.pages) ? json.pages.length : 0;
+
+        if (outlineCount < 3) {
+            const err = new Error(`LLM 返回的 narrativeOutline 只有 ${outlineCount} 条，低于最低要求 3 条，请检查提示词执行情况`);
+            log.warn({ outlineCount, pageCount: pageCountRaw, provider, model }, "Storyboard outline too short");
+            throw err;
+        }
+
+        if (pageCountRaw < 3) {
+            const err = new Error(`LLM 返回的 pages 仅 ${pageCountRaw} 张，低于最低要求 3 张，请检查提示词执行情况`);
+            log.warn({ outlineCount, pageCount: pageCountRaw, provider, model }, "Storyboard pages too few");
+            throw err;
+        }
+
         const storyboard = StoryboardSchema.parse(json);
-        log.info({ panelCount: storyboard.panels.length, provider, model }, "Storyboard parsed and validated");
+        const pageCount = storyboard.pages.length;
+        const panelCount = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
+        log.info({ pageCount, panelCount, provider, model }, "Storyboard parsed and validated");
         return storyboard;
     } catch (error) {
         log.error({ err: error, provider, model }, "Failed to generate storyboard");

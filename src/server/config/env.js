@@ -39,6 +39,6 @@ export const env = {
         baseURL: process.env.DOUBAO_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3",
         apiKey: requireEnv("DOUBAO_API_KEY", "Doubao Seedream API key"),
         imageModel: process.env.DOUBAO_IMAGE_MODEL || "doubao-seedream-4-0-250828",
-        defaultSize: (process.env.DOUBAO_IMAGE_SIZE || "2K").toUpperCase()
+        defaultSize: (process.env.DOUBAO_IMAGE_SIZE || "1080x5400").toUpperCase()
     }
 };

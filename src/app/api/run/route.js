@@ -12,17 +12,14 @@ export async function POST(req) {
     try {
         const body = await req.json();
         const novel = (body?.novel || "").trim();
-        const parsedCount = Number.parseInt(body?.panelImageCount, 10);
-        const panelImageCount = Number.isNaN(parsedCount)
-            ? 1
-            : Math.min(Math.max(parsedCount, 1), 6);
-        const panelStyle = body?.panelStyle || undefined;
-        const panelSizeInput = typeof body?.panelSize === "string" ? body.panelSize.toUpperCase() : undefined;
-        const allowedSizes = new Set(["2K", "4K"]);
-        const panelSize = panelSizeInput && allowedSizes.has(panelSizeInput)
-            ? panelSizeInput
-            : undefined;
-        requestLog.info({ novelLength: novel.length, panelImageCount, panelStyle, panelSize }, "Received pipeline request");
+        const pageImageCount = 1;
+        const pageStyle = body?.pageStyle ?? body?.panelStyle ?? undefined;
+        const rawPageSize = typeof body?.pageSize === "string"
+            ? body.pageSize
+            : (typeof body?.panelSize === "string" ? body.panelSize : undefined);
+        const pageSize = rawPageSize ? rawPageSize.toString() : undefined;
+        const sequentialPages = body?.sequentialPages === true;
+        requestLog.info({ novelLength: novel.length, pageImageCount, pageStyle, pageSize, sequentialPages }, "Received pipeline request");
 
         if (!novel) {
             requestLog.warn("Received empty novel payload");
@@ -30,9 +27,10 @@ export async function POST(req) {
         }
 
         const result = await runPipeline(novel, {
-            panelImageCount,
-            panelStyle,
-            panelSize
+            pageImageCount,
+            pageStyle,
+            pageSize,
+            sequentialPages
         });
         requestLog.info(result, "Pipeline completed successfully");
         return NextResponse.json(result);

@@ -5,9 +5,8 @@ export default function Home() {
 
     const [novel, setNovel] = useState("");
     const [loading, setLoading] = useState(false);
-    const [panelImageCount, setPanelImageCount] = useState(1);
-    const [panelStyle, setPanelStyle] = useState("manga-bw");
-    const [panelSize, setPanelSize] = useState("2K");
+    const [pageStyle, setPageStyle] = useState("manga-bw");
+    const [pageSize, setPageSize] = useState("1080X5400");
     const [out, setOut] = useState(null);
     const [status, setStatus] = useState("");
     const [statusType, setStatusType] = useState("info");
@@ -18,10 +17,12 @@ export default function Home() {
 
     const canSubmit = !loading && novel.trim().length > 0;
 
-    const panelArtifacts = useMemo(() => {
-        if (!out?.panelArtifacts || !Array.isArray(out.panelArtifacts)) return [];
-        return out.panelArtifacts;
+    const pageArtifacts = useMemo(() => {
+        if (!out?.pageArtifacts || !Array.isArray(out.pageArtifacts)) return [];
+        return out.pageArtifacts;
     }, [out]);
+
+    const loadingPlaceholderCount = out?.pages && out.pages > 0 ? out.pages : 1;
 
     async function onGen() {
         setStatus("正在向模型请求分镜与画面，请耐心等待……");
@@ -32,12 +33,12 @@ export default function Home() {
             const res = await fetch("/api/run", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({novel, panelImageCount, panelStyle, panelSize})
+                body: JSON.stringify({novel, pageStyle, pageSize})
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "failed");
             setOut(data);
-            setStatus(`生成完成！共 ${data.panels} 格，每格 ${data.panelImageCount || 1} 张（${data.panelSize || panelSize}）。`);
+            setStatus(`生成完成！共 ${data.pages} 张竖版长图（含 ${data.panels} 个分镜），绘制分辨率 ${data.pageSize || pageSize}。`);
             setStatusType("success");
         } catch (e) {
             setStatus(`生成失败：${String(e.message || e)}`);
@@ -54,8 +55,8 @@ export default function Home() {
                 <header>
                     <h1 className="page-title">小说转漫画工作坊</h1>
                     <p className="page-subtitle">
-                        粘贴你的故事，我们会自动拆分分镜、生成角色造型并调用豆包 Seedream 绘制漫画画面。
-                        支持多变体生成，适合同步挑选最佳画面。
+                        粘贴你的故事，我们会自动拆分分镜、生成角色造型并调用豆包 Seedream 绘制竖版漫画长图。
+                        默认串行生成，保障角色造型与剧情走向的一致性。
                     </p>
                 </header>
                 <div className="form-grid">
@@ -81,31 +82,11 @@ export default function Home() {
                     </div>
                     <div className="toolbar">
                         <div className="control-group">
-                            <label className="control-label" htmlFor="panelImageCount">每格变体数量</label>
-                            <input
-                                id="panelImageCount"
-                                type="number"
-                                min={1}
-                                max={6}
-                                value={panelImageCount}
-                                onChange={e => {
-                                    const parsed = Number.parseInt(e.target.value, 10);
-                                    if (Number.isNaN(parsed)) {
-                                        setPanelImageCount(1);
-                                        return;
-                                    }
-                                    setPanelImageCount(Math.min(Math.max(parsed, 1), 6));
-                                }}
-                                className="input"
-                            />
-                            <span className="control-help">多生成几张可以挑选最佳风格，也有助于后期修订。</span>
-                        </div>
-                        <div className="control-group">
-                            <label className="control-label" htmlFor="panelStyle">分镜风格</label>
+                            <label className="control-label" htmlFor="pageStyle">分镜风格</label>
                             <select
-                                id="panelStyle"
-                                value={panelStyle}
-                                onChange={e => setPanelStyle(e.target.value)}
+                                id="pageStyle"
+                                value={pageStyle}
+                                onChange={e => setPageStyle(e.target.value)}
                                 className="select"
                             >
                                 <option value="manga-bw">黑白漫画（含网点）</option>
@@ -116,17 +97,17 @@ export default function Home() {
                             <span className="control-help">DeepSeek 将根据该风格设定分镜提示。</span>
                         </div>
                         <div className="control-group">
-                            <label className="control-label" htmlFor="panelSize">输出分辨率</label>
+                            <label className="control-label" htmlFor="pageSize">输出分辨率</label>
                             <select
-                                id="panelSize"
-                                value={panelSize}
-                                onChange={e => setPanelSize(e.target.value.toUpperCase())}
+                                id="pageSize"
+                                value={pageSize}
+                                onChange={e => setPageSize(e.target.value.toUpperCase())}
                                 className="select"
                             >
-                                <option value="2K">2K（快速预览，推荐）</option>
-                                <option value="4K">4K（更清晰，耗时更久）</option>
+                                <option value="1080X5400">1080x5400（竖版标准，推荐）</option>
+                                <option value="1440X7200">1440x7200（高精度竖版）</option>
                             </select>
-                            <span className="control-help">豆包官方当前支持 2K / 4K 两档分辨率。</span>
+                            <span className="control-help">竖版长条画幅，建议 1080x5400 适配移动端阅读。</span>
                         </div>
                     </div>
                     <div className="toolbar" style={{justifyContent: "space-between", alignItems: "center"}}>
@@ -153,10 +134,12 @@ export default function Home() {
 
                 {loading && (
                     <div className="panel-grid" aria-live="polite">
-                        {Array.from({length: out?.panels || 6}).map((_, idx) => (
+                        {Array.from({length: loadingPlaceholderCount}).map((_, idx) => (
                             <div className="panel-card" key={`loading-${idx}`}>
                                 <div className="skeleton" />
-                                <span className="panel-meta">正在绘制第 {idx + 1} 格画面…</span>
+                                <span className="panel-meta">
+                                    正在绘制{loadingPlaceholderCount > 1 ? `第 ${idx + 1} 张` : ""}竖版长图…
+                                </span>
                             </div>
                         ))}
                     </div>
@@ -172,22 +155,22 @@ export default function Home() {
                 {!loading && out && (
                     <>
                         <div className="status-banner success" style={{marginTop: 28}}>
-                            已生成 {out.panels} 格漫画素材，存储在 {out.outDir}。
-                            每格 {out.panelImageCount || 1} 张，分辨率 {out.panelSize || panelSize}。
+                            已生成 {out.pages} 张竖版漫画长图（共 {out.panels} 个分镜），文件保存在 {out.outDir}。
+                            分辨率 {out.pageSize || pageSize}，生成模式为 {out.sequentialPages ? "串行" : "并行"}。
                         </div>
                         <div className="panel-grid">
-                            {(panelArtifacts.length ? panelArtifacts : Array.from({length: out.panels}).map((_, i) => ({
-                                panelIndex: i + 1,
-                                files: [{path: `${out.outDir}/panel_${i + 1}.png`}],
+                            {(pageArtifacts.length ? pageArtifacts : Array.from({length: out.pages}).map((_, i) => ({
+                                pageIndex: i + 1,
+                                files: [{path: `${out.outDir}/page_${i + 1}.png`}],
                                 urls: []
-                            }))).map(panel => (
-                                <div className="panel-card" key={`panel-${panel.panelIndex}`}>
-                                    <h3>第 {panel.panelIndex} 格</h3>
-                                    {(panel.files || []).map((file, idx) => (
-                                        <figure key={`file-${panel.panelIndex}-${idx}`}>
+                            }))).map(page => (
+                                <div className="panel-card" key={`page-${page.pageIndex}`}>
+                                    <h3>第 {page.pageIndex} 张长图</h3>
+                                    {(page.files || []).map((file, idx) => (
+                                        <figure key={`file-${page.pageIndex}-${idx}`}>
                                             <img
                                                 src={file.path}
-                                                alt={`第 ${panel.panelIndex} 格 变体 ${idx + 1}`}
+                                                alt={`第 ${page.pageIndex} 张长图`}
                                                 loading="lazy"
                                             />
                                             <figcaption className="panel-meta">
@@ -195,9 +178,9 @@ export default function Home() {
                                             </figcaption>
                                         </figure>
                                     ))}
-                                    {(panel.urls || []).map((entry, idx) => (
-                                        <p className="panel-meta" key={`url-${panel.panelIndex}-${idx}`}>
-                                            变体 {idx + 1}：<a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a>
+                                    {(page.urls || []).map((entry, idx) => (
+                                        <p className="panel-meta" key={`url-${page.pageIndex}-${idx}`}>
+                                            图像 {idx + 1}：<a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a>
                                         </p>
                                     ))}
                                 </div>

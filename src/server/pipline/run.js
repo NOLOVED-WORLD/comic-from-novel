@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import pLimit from "p-limit";
-import {makeStoryboard} from "../llm/makeStoryboard";
+import {makeStoryboard} from "@/server/storyboard/service";
 import {generateImages} from "../image/doubao";
 import {createChildLogger} from "@/server/lib/logger";
 import {env} from "@/server/config/env";
@@ -18,7 +18,27 @@ function makeImagePrompts(sb) {
 
     return sb.panels.map((p, idx) => ({
         idx,
-        prompt: `${stylePreset}. Scene: ${p.scene}. Action: ${p.action}. Characters: ${cast}. Shot: ${p.shot}.`
+        prompt: [
+            stylePreset,
+            `Setting: ${[
+                p.setting.location,
+                p.setting.time,
+                p.setting.environment,
+                p.setting.lighting,
+                p.setting.weather,
+                p.setting.props
+            ].filter(Boolean).join(", ")}`,
+            `Focus: ${p.focus}`,
+            `Action: ${p.action}`,
+            `Characters: ${p.characters.map(c => {
+                const focus = c.focus ? `, focus ${c.focus}` : "";
+                return `${c.name}: ${c.pose}, ${c.expression}, interaction ${c.interaction}${focus}`;
+            }).join(" | ")}`,
+            `Camera: ${p.shot} shot, angle ${p.camera.angle}, framing ${p.camera.framing}, movement ${p.camera.movement}`,
+            `Global cast keywords: ${cast}`,
+            p.narration ? `Narration tone: ${p.narration}` : null,
+            sb.logline ? `Story hook: ${sb.logline}` : null
+        ].filter(Boolean).join(". ") + "."
     }));
 }
 

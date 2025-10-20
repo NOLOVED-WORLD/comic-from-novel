@@ -8,13 +8,32 @@ function requireEnv(key, hint) {
     return value;
 }
 
+function optionalEnv(key) {
+    return process.env[key];
+}
+
 export const env = {
     serviceName,
     logLevel: process.env.LOG_LEVEL || "info",
+    storyboard: {
+        provider: process.env.STORYBOARD_LLM_PROVIDER || "deepseek",
+        model: process.env.STORYBOARD_LLM_MODEL || undefined,
+        temperature: (() => {
+            const raw = process.env.STORYBOARD_LLM_TEMPERATURE;
+            if (!raw) return undefined;
+            const parsed = Number.parseFloat(raw);
+            return Number.isNaN(parsed) ? undefined : parsed;
+        })()
+    },
     deepseek: {
-        baseURL: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com",
-        apiKey: requireEnv("DEEPSEEK_API_KEY", "DeepSeek API key"),
-        model: process.env.DEEPSEEK_MODEL || "deepseek-reasoner"
+        baseURL: optionalEnv("DEEPSEEK_BASE_URL") || "https://api.deepseek.com",
+        apiKey: optionalEnv("DEEPSEEK_API_KEY"),
+        model: optionalEnv("DEEPSEEK_MODEL") || "deepseek-reasoner"
+    },
+    openai: {
+        baseURL: optionalEnv("OPENAI_BASE_URL") || undefined,
+        apiKey: optionalEnv("OPENAI_API_KEY"),
+        model: optionalEnv("OPENAI_MODEL") || "gpt-4o-mini"
     },
     doubao: {
         baseURL: process.env.DOUBAO_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3",

@@ -32,7 +32,13 @@ export async function POST(req) {
             pageSize,
             sequentialPages
         });
-        requestLog.info(result, "Pipeline completed successfully");
+        requestLog.info({
+            pages: result.pages,
+            panels: result.panels,
+            durations: result.durations,
+            storyboardPages: result.storyboard?.pages?.length ?? 0,
+            artifactCount: result.pageArtifacts?.length ?? 0
+        }, "Pipeline completed successfully");
         return NextResponse.json(result);
     } catch (e) {
         requestLog.error({ err: e }, "Pipeline failed");

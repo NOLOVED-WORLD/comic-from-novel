@@ -1,5 +1,5 @@
-import {env} from "@/server/config/env";
-import {createChildLogger} from "@/server/lib/logger";
+import { env } from "@/server/config/env";
+import { createChildLogger } from "@/server/lib/logger";
 
 const log = createChildLogger({ module: "image.doubao" });
 const GENERATE_PATH = "/images/generations";
@@ -21,7 +21,6 @@ function buildSequentialPayload(maxImages, sequential) {
 function summariseImages(images) {
     return images.map((img, idx) => ({
         idx,
-        hasBuffer: Boolean(img.buffer),
         url: img.url ?? null,
         meta: img.meta
     }));
@@ -30,7 +29,7 @@ function summariseImages(images) {
 export async function generateImages({
     prompt,
     size = env.doubao.defaultSize,
-    responseFormat = "b64_json",
+    responseFormat = "url",
     references = [],
     maxImages = 1,
     sequential = null,
@@ -64,6 +63,7 @@ export async function generateImages({
         prompt,
         size: normalisedSize,
         response_format: responseFormat,
+        watermark:false,
         stream,
         ...userOptions
     };
@@ -111,35 +111,27 @@ export async function generateImages({
         throw apiError;
     }
 
-    const images = (payload?.data || []).map((item, index) => {
-        const base = {
-            index,
-            url: item?.url ?? null,
-            meta: {
-                id: item?.id ?? item?.image_id ?? null,
-                seed: item?.seed ?? null
-            }
-        };
-
-        if (item?.b64_json) {
-            return {
-                ...base,
-                buffer: Buffer.from(item.b64_json, "base64")
-            };
+    const images = (payload?.data || []).map((item, index) => ({
+        index,
+        url: item?.url ?? null,
+        meta: {
+            id: item?.id ?? item?.image_id ?? null,
+            seed: item?.seed ?? null,
+            size: item?.size ?? null
         }
+    }));
 
-        return {
-            ...base,
-            buffer: null
-        };
-    });
-
-    if (images.length === 0) {
-        const error = new Error("Doubao image generation returned no results");
-        log.error({ payload }, "Doubao response missing image array");
+    const validImages = images.filter(image => typeof image.url === "string" && image.url.length > 0);
+    if (validImages.length === 0) {
+        const error = new Error("Doubao image generation returned no usable URLs");
+        log.error({ payload }, "Doubao response missing URL outputs");
         throw error;
     }
 
-    log.info({ images: summariseImages(images) }, "Doubao images generated successfully");
-    return images;
+    log.debug({
+        usage: payload?.usage ?? null,
+        images: summariseImages(validImages)
+    }, "Doubao images generated successfully");
+
+    return validImages;
 }

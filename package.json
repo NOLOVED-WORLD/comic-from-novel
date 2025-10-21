@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:pipeline:stages": "VITEST_RUN_PIPELINE=true VITE_TEST_NOVEL_NAME='诛仙' VITE_TEST_NOVEL_LIST='第一章' vitest run src/server/tests/pipeline.integration.test.js -t \"流水线阶段化验证\"",
+    "test:pipeline:full": "VITEST_RUN_PIPELINE=true VITE_TEST_NOVEL_NAME='诛仙' VITE_TEST_NOVEL_LIST='第一章,第二章' vitest run src/server/tests/pipeline.integration.test.js -t \"流水线整体验证\""
   },
   "dependencies": {
     "jszip": "^3.10.1",
@@ -24,6 +27,7 @@
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
     "eslint-config-next": "15.5.6",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4",
+    "vitest": "^3.2.4"
   }
 }

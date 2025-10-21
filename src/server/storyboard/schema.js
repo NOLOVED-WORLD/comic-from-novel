@@ -1,5 +1,23 @@
 import { z } from "zod";
 
+const pageSizePattern = /^\s*\d+\s*[xX]\s*\d+\s*$/;
+
+function normalisePageSizeLiteral(input) {
+    const raw = `${input || ""}`.trim();
+    if (!pageSizePattern.test(raw)) {
+        throw new Error("pageSize must match <width>x<height> format");
+    }
+    const [width, height] = raw.split(/[xX]/).map(part => part.trim());
+    return `${width}x${height}`;
+}
+
+export const DEFAULT_PAGE_SIZE = "1080x5400";
+
+export const PageSizeSchema = z.string()
+    .min(3)
+    .refine(value => pageSizePattern.test(value), { message: "pageSize 必须形如 1080x5400" })
+    .transform(normalisePageSizeLiteral);
+
 const DialogueSchema = z.object({
     who: z.string(),
     text: z.string()
@@ -20,7 +38,7 @@ export const RoleSchema = z.object({
         palette: z.string() // 颜色与整体视觉风格
     }),
     personality: z.object({
-        traits: z.array(z.string()).min(3), // 性格关键词
+        traits: z.array(z.string()), // 性格关键词
         motivations: z.string(), // 核心动力与欲望
         conflict: z.string(), // 内心或外部冲突
         voice: z.string() // 说话方式或语气特征
@@ -64,7 +82,7 @@ export const PanelSchema = z.object({
         framing: z.string() // 构图或取景说明
     }),
     action: z.string(), // 主要事件/动作描写
-    characters: z.array(PanelCharacterSchema).min(1),
+    characters: z.array(PanelCharacterSchema),
     dialogue: z.array(DialogueSchema).default([]),
     narration: z.string().optional(), // 旁白或内心戏
     transition: PanelTransitionSchema // 与前后画面的衔接
@@ -84,8 +102,8 @@ export const PageSchema = z.object({
     layout: z.string(), // 分镜在长图中的排布说明
     mood: z.string(), // 页面整体氛围
     continuity: PageContinuitySchema, // 与前后长图的衔接
-    size: z.literal("1080x5400").default("1080x5400"),
-    panels: z.array(PanelSchema).min(1).max(6)
+    size: PageSizeSchema.default(DEFAULT_PAGE_SIZE),
+    panels: z.array(PanelSchema).min(1).max(12)
 });
 
 export const NarrativeBeatSchema = z.object({
@@ -107,6 +125,6 @@ export const StoryboardSchema = z.object({
     roles: z.array(RoleSchema).min(1),
     narrativeOutline: z.array(NarrativeBeatSchema).min(2),
     layout: z.literal("vertical-scroll").default("vertical-scroll"),
-    pageSize: z.literal("1080x5400").default("1080x5400"),
-    pages: z.array(PageSchema).min(1).max(10)
+    pageSize: PageSizeSchema.default(DEFAULT_PAGE_SIZE),
+    pages: z.array(PageSchema).min(1).max(16)
 });

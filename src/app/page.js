@@ -89,10 +89,10 @@ export default function Home() {
                                 onChange={e => setPageStyle(e.target.value)}
                                 className="select"
                             >
-                                <option value="manga-bw">黑白漫画（含网点）</option>
-                                <option value="manga-color">彩色漫画</option>
-                                <option value="cartoon">卡通风格</option>
-                                <option value="watercolor">水彩柔和风</option>
+                                <option value="manga-bw">黑白日式漫画风</option>
+                                <option value="manga-color">彩色漫画（彩稿/彩页）风</option>
+                                <option value="cartoon">美式卡通</option>
+                                <option value="watercolor">水彩插画风漫画</option>
                             </select>
                             <span className="control-help">DeepSeek 将根据该风格设定分镜提示。</span>
                         </div>
@@ -104,8 +104,9 @@ export default function Home() {
                                 onChange={e => setPageSize(e.target.value.toUpperCase())}
                                 className="select"
                             >
-                                <option value="1080X5400">1080x5400（竖版标准，推荐）</option>
-                                <option value="1440X7200">1440x7200（高精度竖版）</option>
+                                <option value="1080X5400">1080x5400（竖版标准(1:5)，推荐）</option>
+                                <option value="2048X2048">2048x2048（1:1）</option>
+                                <option value="2560X1440">2560x1440（16:9）</option>
                             </select>
                             <span className="control-help">竖版长条画幅，建议 1080x5400 适配移动端阅读。</span>
                         </div>
@@ -121,7 +122,7 @@ export default function Home() {
                             {loading ? "生成中…" : "生成分镜与画面"}
                         </button>
                         <span className="control-help">
-                            点击后会串联 DeepSeek 分镜 + 豆包 Seedream 画面生成，全程约需 20~60 秒。
+                            点击后会串联 DeepSeek 分镜 + 豆包 Seedream 画面生成，全程约需 5~10 分钟。
                         </span>
                     </div>
                 </div>
@@ -155,8 +156,9 @@ export default function Home() {
                 {!loading && out && (
                     <>
                         <div className="status-banner success" style={{marginTop: 28}}>
-                            已生成 {out.pages} 张竖版漫画长图（共 {out.panels} 个分镜），文件保存在 {out.outDir}。
+                            已生成 {out.pages} 张漫画页面（共 {out.panels} 个分镜），文件保存在 {out.outDir}。
                             分辨率 {out.pageSize || pageSize}，生成模式为 {out.sequentialPages ? "串行" : "并行"}。
+                            剧本阶段 {((out.durations?.scriptMs ?? 0) / 1000).toFixed(2)} s，图像阶段 {((out.durations?.imageMs ?? 0) / 1000).toFixed(2)} s，总耗时 {((out.durations?.totalMs ?? 0) / 1000).toFixed(2)} s。
                         </div>
                         <div className="panel-grid">
                             {(pageArtifacts.length ? pageArtifacts : Array.from({length: out.pages}).map((_, i) => ({
@@ -165,23 +167,18 @@ export default function Home() {
                                 urls: []
                             }))).map(page => (
                                 <div className="panel-card" key={`page-${page.pageIndex}`}>
-                                    <h3>第 {page.pageIndex} 张长图</h3>
+                                    <h3>第 {page.pageIndex} 张页面</h3>
                                     {(page.files || []).map((file, idx) => (
                                         <figure key={`file-${page.pageIndex}-${idx}`}>
                                             <img
                                                 src={file.path}
-                                                alt={`第 ${page.pageIndex} 张长图`}
+                                                alt={`第 ${page.pageIndex} 张页面`}
                                                 loading="lazy"
                                             />
                                             <figcaption className="panel-meta">
                                                 保存路径：{file.path}
                                             </figcaption>
                                         </figure>
-                                    ))}
-                                    {(page.urls || []).map((entry, idx) => (
-                                        <p className="panel-meta" key={`url-${page.pageIndex}-${idx}`}>
-                                            图像 {idx + 1}：<a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a>
-                                        </p>
                                     ))}
                                 </div>
                             ))}

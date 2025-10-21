@@ -1,8 +1,8 @@
-import {StoryboardSchema} from "@/server/storyboard/schema";
-import {env} from "@/server/config/env";
-import {createChildLogger} from "@/server/lib/logger";
-import {resolveStoryboardProvider} from "@/server/llm/providers/storyboardProvider";
-import {buildStoryboardPrompt} from "@/server/storyboard/prompt";
+import { DEFAULT_PAGE_SIZE, PageSizeSchema, StoryboardSchema } from "@/server/storyboard/schema";
+import { env } from "@/server/config/env";
+import { createChildLogger } from "@/server/lib/logger";
+import { resolveStoryboardProvider } from "@/server/llm/providers/storyboardProvider";
+import { buildStoryboardPrompt } from "@/server/storyboard/prompt";
 
 const log = createChildLogger({ module: "storyboard.service" });
 
@@ -24,16 +24,32 @@ function stripNullFields(value) {
     return value;
 }
 
-export async function generateStoryboard(novel, style = "manga-bw", options = {}) {
-    const {system, user, meta} = buildStoryboardPrompt(novel, style);
-    const defaultTemperature = Number.isFinite(env.storyboard.temperature) ? env.storyboard.temperature : 0.5;
-    const temperature = options.temperature ?? defaultTemperature;
-    const {client, model, provider} = resolveStoryboardProvider(options);
+/**
+ * 调用 LLM 生成分镜并进行严格校验，保证输出可被后续流水线消费。
+ * @param {string} novel 完整小说/剧本文本。
+ * @param {{style?:string,pageSize?:string,temperature?:number}} options 模型配置与目标参数。
+ * @returns {Promise<import("@/server/storyboard/schema").StoryboardSchema>} 验证后的分镜对象。
+ * @throws {Error} 当 LLM 输出不合规或校验失败时抛出。
+ */
+export async function generateStoryboard(novel, options = {}) {
+    const {
+        style = "manga-bw",
+        pageSize = DEFAULT_PAGE_SIZE,
+        temperature: temperatureOverride,
+        ...providerOptions
+    } = options;
+
+    const resolvedPageSize = PageSizeSchema.parse(pageSize);
+    const { system, user, meta } = buildStoryboardPrompt(novel, style, resolvedPageSize);
+    const defaultTemperature = Number.isFinite(env.storyboard.temperature) ? env.storyboard.temperature : 0.4;
+    const temperature = temperatureOverride ?? defaultTemperature;
+    const { client, model, provider } = resolveStoryboardProvider(providerOptions);
 
     log.info({
         provider,
         model,
         style,
+        pageSize: resolvedPageSize,
         temperature,
         novelLength: meta.novelLength,
         novelPreview: meta.novelPreview
@@ -72,10 +88,19 @@ export async function generateStoryboard(novel, style = "manga-bw", options = {}
             throw err;
         }
 
-        const storyboard = StoryboardSchema.parse(json);
+        const storyboard = StoryboardSchema.parse({
+            ...json,
+            pageSize: json.pageSize ?? resolvedPageSize,
+            pages: Array.isArray(json.pages)
+                ? json.pages.map(page => ({
+                    ...page,
+                    size: page?.size ?? resolvedPageSize
+                }))
+                : json.pages
+        });
         const pageCount = storyboard.pages.length;
         const panelCount = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
-        log.info({ pageCount, panelCount, provider, model }, "Storyboard parsed and validated");
+        log.info({ pageCount, panelCount, provider, model, pageSize: storyboard.pageSize }, "Storyboard parsed and validated");
         return storyboard;
     } catch (error) {
         log.error({ err: error, provider, model }, "Failed to generate storyboard");

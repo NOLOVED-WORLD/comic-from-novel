@@ -13,8 +13,9 @@ export async function POST(req) {
         const body = await req.json();
         const parsed = RegeneratePageRequestSchema.parse(body);
         requestLog.info({
-            outDir: parsed.outDir,
-            pageIndex: parsed.pagePlan.idx + 1,
+            sessionId: parsed.sessionId,
+            runId: parsed.runId,
+            pageIndex: parsed.pageIndex,
             pageImageCount: parsed.pageImageCount,
             contextImages: parsed.contextImages?.length ?? 0
         }, "Received regenerate page request");
@@ -22,7 +23,7 @@ export async function POST(req) {
         const result = await regeneratePageImage(parsed, { skipValidation: true });
 
         requestLog.info({
-            pageIndex: result.pageArtifact.pageIndex,
+            pageIndex: result.pageIndex,
             durationMs: result.durations.imageMs
         }, "Regenerated page successfully");
         return NextResponse.json(result);

@@ -1,62 +1,115 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { env } from "@/server/config/env";
 import { makeStoryboard } from "@/server/storyboard/service";
+import { ingestExcerptToMemory } from "@/server/memory/service";
 import { createChildLogger } from "@/server/lib/logger";
 import { buildPagePlans } from "@/server/pipline/pagePrompts";
 import { generatePageArtifacts } from "@/server/pipline/steps/generatePageArtifacts";
 import { resolvePipelineConfig, resolvePageSize } from "@/server/pipline/options";
 import { resolveStylePrompt } from "@/server/pipline/styles";
+import {
+    previewExcerpt,
+    ensureStoryboardHasSize,
+    calculateStoryboardMetrics,
+    toSlug,
+    normalisePipelineInput,
+    toPublicPath
+} from "@/server/pipline/utils";
+import { buildManifest } from "@/server/pipline/manifest";
+import { resolveSessionSlug } from "@/server/session/slug";
 
-const NOVEL_PREVIEW_LENGTH = 200;
 const log = createChildLogger({ module: "pipeline.run" });
 
-function previewNovel(novelText) {
-    const raw = `${novelText || ""}`;
-    if (raw.length <= NOVEL_PREVIEW_LENGTH) return raw;
-    return `${raw.slice(0, NOVEL_PREVIEW_LENGTH)} ...`;
-}
+/**
+ * 构造流水线运行上下文，统一 run/session 标识与配置。
+ */
+export function createPipelineContext({
+    sessionId,
+    runId,
+    pipelineOptions
+} = {}) {
+    const timestamp = Date.now();
+    const resolvedRunId = (runId && `${runId}`.trim()) || `run-${timestamp}`;
+    const resolvedSessionId = (sessionId && `${sessionId}`.trim()) || `session-${resolvedRunId}`;
+    const sessionSlug = resolveSessionSlug(resolvedSessionId);
+    const runSlug = toSlug(resolvedRunId, resolvedRunId);
 
-function ensureStoryboardHasSize(storyboard, pageSize) {
     return {
-        ...storyboard,
-        pageSize,
-        pages: storyboard.pages.map(page => ({
-            ...page,
-            size: pageSize
-        }))
-    };
-}
-
-function calculateStoryboardMetrics(storyboard) {
-    const pageCount = storyboard.pages.length;
-    const panelTotal = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
-    return { pageCount, panelTotal };
-}
-
-export function createPipelineContext(rawOptions = {}) {
-    const runId = Date.now();
-    return {
-        runId,
+        sessionId: resolvedSessionId,
+        sessionSlug,
+        runId: resolvedRunId,
+        runSlug,
         startedAt: Date.now(),
-        config: resolvePipelineConfig(rawOptions),
-        logger: log.child({ runId })
+        config: resolvePipelineConfig(pipelineOptions),
+        logger: log.child({ sessionId: resolvedSessionId, runId: resolvedRunId })
     };
 }
 
-export async function generateStoryboardStage(novelText, context) {
-    const { config, logger } = context;
-    logger.info({ novelPreview: previewNovel(novelText) }, "Starting comic pipeline");
+/**
+ * 记忆阶段：调用抽取服务更新记忆并生成新的快照摘要。
+ */
+export async function ingestMemoryStage({
+    excerptText,
+    userInstructions,
+    metadataUpdates,
+    memoryProviderOptions
+}, context) {
+    const startedAt = Date.now();
+    const result = await ingestExcerptToMemory({
+        sessionId: context.sessionId,
+        runId: context.runId,
+        excerptText,
+        userInstructions,
+        metadataUpdates,
+        providerOptions: memoryProviderOptions
+    });
+    const durationMs = Date.now() - startedAt;
+    context.logger.info({
+        snapshotId: result.snapshot.id,
+        updatedNotes: result.updatedNotes?.length ?? 0,
+        durationMs
+    }, "Memory snapshot prepared");
+    return {
+        ...result,
+        durationMs
+    };
+}
 
-    const storyboard = await makeStoryboard(novelText, {
-        style: config.pageStyle,
-        pageSize: config.pageSize
+/**
+ * 编剧阶段：结合记忆摘要与最新片段生成符合 Schema 的分镜。
+ */
+export async function generateStoryboardStage({
+    excerptText,
+    memorySnapshotSummary,
+    userInstructions,
+    storyboardOptions
+}, context) {
+    const { config, logger } = context;
+    logger.info({
+        excerptPreview: previewExcerpt(excerptText)
+    }, "Starting storyboard stage");
+
+    const storyboardResult = await makeStoryboard({
+        sessionId: context.sessionId,
+        runId: context.runId,
+        excerptText,
+        memorySnapshotSummary,
+        userInstructions
+    }, {
+        style: storyboardOptions?.style ?? config.pageStyle,
+        pageSize: storyboardOptions?.pageSize ?? config.pageSize,
+        temperature: storyboardOptions?.temperature,
+        provider: storyboardOptions?.provider,
+        model: storyboardOptions?.model
     });
 
+    const { storyboard, provider, model } = storyboardResult;
     const resolvedPageSize = resolvePageSize(config.pageSize, storyboard.pageSize);
     if (resolvedPageSize !== config.pageSize) {
         logger.warn(
             { requested: config.pageSize, returned: storyboard.pageSize },
-            "Storyboard page size differs from request"
+            "Storyboard page size differs from pipeline request"
         );
     }
 
@@ -68,21 +121,26 @@ export async function generateStoryboardStage(novelText, context) {
         pageStyle: storyboard.style,
         pageImageCount: config.pageImageCount,
         pageSize: resolvedPageSize,
-        roles: storyboard.roles.map(role => role.name)
+        roles: storyboard.roles.map(role => role.name),
+        provider,
+        model
     }, "Storyboard created");
 
     return {
         storyboard,
+        provider,
+        model,
         resolvedPageSize,
         ...metrics
     };
 }
 
-export function buildPagePlansStage(storyboard, resolvedPageSize, panelTotal, logger) {
+export function buildPagePlansStage(storyboard, resolvedPageSize, panelTotal, logger, memorySummary) {
     const stylePrompt = resolveStylePrompt(storyboard.style);
     const pagePlans = buildPagePlans(storyboard, {
         stylePrompt,
-        pageSize: resolvedPageSize
+        pageSize: resolvedPageSize,
+        memorySummary
     });
 
     logger.debug({
@@ -93,19 +151,31 @@ export function buildPagePlansStage(storyboard, resolvedPageSize, panelTotal, lo
     return pagePlans;
 }
 
-export async function ensureOutputDirectory(runId, logger) {
-    const outDir = path.join(process.cwd(), "public", "comics", `run-${runId}`);
-    await fs.mkdir(outDir, { recursive: true });
-    logger.info({ outDir: path.relative(process.cwd(), outDir) }, "Output directory ready");
-    return outDir;
+/**
+ * 将输出目录规划在 /public/comics/<session>/runs/<run>，便于 Session 聚合。
+ */
+export async function ensureOutputDirectory(context) {
+    const runDir = path.join(
+        process.cwd(),
+        "public",
+        "comics",
+        context.sessionSlug,
+        "runs",
+        context.runSlug
+    );
+    await fs.mkdir(runDir, { recursive: true });
+    context.logger.info({
+        directory: path.relative(process.cwd(), runDir)
+    }, "Output directory ready");
+    return runDir;
 }
 
-export async function generateArtifactsStage(pagePlans, resolvedPageSize, context, outDir) {
+export async function generateArtifactsStage(pagePlans, resolvedPageSize, context, outputDir) {
     const { config, runId, logger } = context;
     return generatePageArtifacts({
         plans: pagePlans,
         runId,
-        outDir,
+        outputDir,
         pageSize: resolvedPageSize,
         pageImageCount: config.pageImageCount,
         sequentialPages: config.sequentialPages,
@@ -114,100 +184,217 @@ export async function generateArtifactsStage(pagePlans, resolvedPageSize, contex
     });
 }
 
-export async function persistStoryboardStage(storyboard, resolvedPageSize, outDir, context) {
+export async function persistStoryboardStage(storyboard, resolvedPageSize, outputDir, context) {
     const serialisableStoryboard = ensureStoryboardHasSize(storyboard, resolvedPageSize);
-    const storyboardPath = path.join(outDir, "storyboard.json");
-    await fs.writeFile(storyboardPath, JSON.stringify(serialisableStoryboard, null, 2));
-    const publicPath = path.posix.join("/comics", `run-${context.runId}`, "storyboard.json");
+    const storyboardFile = path.join(outputDir, "storyboard.json");
+    await fs.writeFile(storyboardFile, JSON.stringify(serialisableStoryboard, null, 2), "utf8");
+    const publicPath = toPublicPath(storyboardFile);
     context.logger.info({
         storyboardPath: publicPath
     }, "Storyboard JSON saved");
-    return publicPath;
+    return {
+        storyboardPath: publicPath,
+        absolutePath: storyboardFile
+    };
 }
 
-export function finalisePipeline(context, storyboardStageResult, pageArtifacts, extras = {}) {
-    const { config, runId, logger } = context;
-    const { resolvedPageSize, pageCount, panelTotal, storyboard } = storyboardStageResult;
+export async function persistManifest(manifest, outputDir, context) {
+    const manifestFile = path.join(outputDir, "manifest.json");
+    await fs.writeFile(manifestFile, JSON.stringify(manifest, null, 2), "utf8");
+    const publicPath = toPublicPath(manifestFile);
+    context.logger.info({
+        manifestPath: publicPath
+    }, "Manifest saved");
+    return {
+        manifestPath: publicPath,
+        absolutePath: manifestFile
+    };
+}
 
-    const durationMs = extras.durations?.totalMs ?? (Date.now() - context.startedAt);
-    const scriptDurationMs = extras.durations?.scriptMs ?? null;
-    const imageDurationMs = extras.durations?.imageMs ?? null;
+/**
+ * 汇总全流程结果，组装返回给前端的响应对象。
+ */
+export function finalisePipeline(context, storyboardStageResult, pageArtifacts, extras = {}) {
+    const { config, logger } = context;
+    const {
+        resolvedPageSize,
+        pageCount,
+        panelTotal,
+        storyboard,
+        provider: storyboardProvider,
+        model: storyboardModelFromStage
+    } = storyboardStageResult;
+
+    const durations = {
+        memoryMs: extras.durations?.memoryMs ?? null,
+        scriptMs: extras.durations?.scriptMs ?? null,
+        imageMs: extras.durations?.imageMs ?? null,
+        totalMs: extras.durations?.totalMs ?? (Date.now() - context.startedAt)
+    };
+
+    const publicPageArtifacts = Array.isArray(pageArtifacts)
+        ? pageArtifacts.map(artifact => {
+            const cloneFile = file => {
+                if (!file || typeof file !== "object") return null;
+                const meta = file.meta;
+                return {
+                    path: file.path,
+                    meta: meta && typeof meta === "object" ? { ...meta } : meta
+                };
+            };
+            const pagePayload = artifact?.pagePlan?.page
+                ? JSON.parse(JSON.stringify(artifact.pagePlan.page))
+                : null;
+
+            return {
+                pageIndex: artifact?.pageIndex ?? null,
+                files: Array.isArray(artifact?.files)
+                    ? artifact.files.map(cloneFile).filter(Boolean)
+                    : [],
+                references: Array.isArray(artifact?.references)
+                    ? artifact.references.filter(ref => typeof ref === "string" && ref.trim().length > 0)
+                    : [],
+                page: pagePayload
+            };
+        })
+        : [];
+
+    const storyboardModelName = typeof storyboardModelFromStage === "string" && storyboardModelFromStage.trim().length > 0
+        ? storyboardModelFromStage.trim()
+        : (typeof extras.storyboardModelName === "string" && extras.storyboardModelName.trim().length > 0
+            ? extras.storyboardModelName.trim()
+            : (typeof env.storyboard?.model === "string" && env.storyboard.model.trim().length > 0
+                ? env.storyboard.model.trim()
+                : (typeof storyboardProvider === "string" && storyboardProvider.trim().length > 0
+                    ? storyboardProvider.trim()
+                    : null)));
+
+    const imageModelName = typeof extras.imageModelName === "string" && extras.imageModelName.trim().length > 0
+        ? extras.imageModelName.trim()
+        : env.doubao.imageModel;
 
     logger.info({
-        durationMs,
-        scriptDurationMs,
-        imageDurationMs,
+        ...durations,
         pageImageCount: config.pageImageCount,
         pageSize: resolvedPageSize,
         sequentialPages: config.sequentialPages
     }, "Comic pipeline finished");
 
     return {
-        outDir: `/comics/run-${runId}`,
-        storyboardPath: extras.storyboardPath ?? path.posix.join("/comics", `run-${runId}`, "storyboard.json"),
+        sessionId: context.sessionId,
+        runId: context.runId,
         pages: pageCount,
         panels: panelTotal,
         pageStyle: storyboard.style,
-        pageImageCount: config.pageImageCount,
         pageSize: resolvedPageSize,
+        pageImageCount: config.pageImageCount,
         sequentialPages: config.sequentialPages,
-        pageArtifacts,
-        pagePlans: extras.pagePlans ?? [],
-        durations: {
-            scriptMs: scriptDurationMs,
-            imageMs: imageDurationMs,
-            totalMs: durationMs
-        }
+        storyboardModel: storyboardModelName,
+        imageModel: imageModelName,
+        pageArtifacts: publicPageArtifacts,
+        durations
     };
 }
 
-/**
- * 执行长图漫画生成流水线：先制作分镜，再按规划批量产出页面图片并落盘。
- * @param {string} novelText 原始小说或剧本文本，需包含完整剧情。
- * @param {object} rawOptions 流水线配置，例如页面风格、尺寸、并发度。
- * @returns {Promise<object>} 返回输出目录、页面统计与图片产物明细。
- * @throws {Error} 任一步骤失败（LLM 不合规、绘图产物缺失等）都会抛错，调用方需兜底。
- */
-export async function runPipeline(novelText, rawOptions = {}) {
-    const context = createPipelineContext(rawOptions);
+export async function runPipeline(input, rawOptions = {}) {
+    const {
+        sessionId,
+        runId,
+        excerptText,
+        userInstructions,
+        metadataUpdates,
+        memoryProviderOptions,
+        storyboardOptions,
+        pipelineOptions
+    } = normalisePipelineInput(input, rawOptions);
+
+    if (!excerptText || !excerptText.trim()) {
+        throw new Error("excerptText 不能为空");
+    }
+
+    const context = createPipelineContext({
+        sessionId,
+        runId,
+        pipelineOptions
+    });
+
+    const memoryStage = await ingestMemoryStage({
+        excerptText,
+        userInstructions,
+        metadataUpdates,
+        memoryProviderOptions
+    }, context);
+    context.memory = {
+        snapshotId: memoryStage.snapshot.id,
+        snapshotSummary: memoryStage.snapshotSummary,
+        extraction: memoryStage.extraction,
+        updatedNotes: memoryStage.updatedNotes,
+        excerptFingerprint: memoryStage.excerptFingerprint,
+        durationMs: memoryStage.durationMs
+    };
+
     const scriptStageStartedAt = Date.now();
-    const storyboardStageResult = await generateStoryboardStage(novelText, context);
+    const storyboardStage = await generateStoryboardStage({
+        excerptText,
+        memorySnapshotSummary: context.memory.snapshotSummary,
+        userInstructions,
+        storyboardOptions
+    }, context);
     const pagePlans = buildPagePlansStage(
-        storyboardStageResult.storyboard,
-        storyboardStageResult.resolvedPageSize,
-        storyboardStageResult.panelTotal,
-        context.logger
+        storyboardStage.storyboard,
+        storyboardStage.resolvedPageSize,
+        storyboardStage.panelTotal,
+        context.logger,
+        context.memory.snapshotSummary
     );
     const scriptStageDurationMs = Date.now() - scriptStageStartedAt;
-    const outDir = await ensureOutputDirectory(context.runId, context.logger);
+
+    const runOutputDir = await ensureOutputDirectory(context);
     const imageStageStartedAt = Date.now();
     const pageArtifacts = await generateArtifactsStage(
         pagePlans,
-        storyboardStageResult.resolvedPageSize,
+        storyboardStage.resolvedPageSize,
         context,
-        outDir
+        runOutputDir
     );
     const imageStageDurationMs = Date.now() - imageStageStartedAt;
-    const storyboardPath = await persistStoryboardStage(
-        storyboardStageResult.storyboard,
-        storyboardStageResult.resolvedPageSize,
-        outDir,
+    await persistStoryboardStage(
+        storyboardStage.storyboard,
+        storyboardStage.resolvedPageSize,
+        runOutputDir,
         context
     );
-    const totalDurationMs = Date.now() - context.startedAt;
-    const pagePlanPayload = pagePlans.map(plan => ({
-        idx: plan.idx,
-        basePrompt: plan.basePrompt,
-        continuityNote: plan.continuityNote,
-        page: plan.page
-    }));
-    return finalisePipeline(context, storyboardStageResult, pageArtifacts, {
+
+    const manifest = buildManifest({
+        context,
+        storyboard: storyboardStage.storyboard,
+        resolvedPageSize: storyboardStage.resolvedPageSize,
+        storyboardModel: {
+            provider: storyboardStage.provider,
+            model: storyboardStage.model
+        },
+        snapshotId: context.memory.snapshotId,
+        snapshotSummary: context.memory.snapshotSummary,
+        pageArtifacts,
         durations: {
+            memoryMs: context.memory.durationMs,
+            scriptMs: scriptStageDurationMs,
+            imageMs: imageStageDurationMs
+        }
+    });
+
+    await persistManifest(manifest, runOutputDir, context);
+
+    const totalDurationMs = Date.now() - context.startedAt;
+
+    return finalisePipeline(context, storyboardStage, pageArtifacts, {
+        durations: {
+            memoryMs: context.memory.durationMs,
             scriptMs: scriptStageDurationMs,
             imageMs: imageStageDurationMs,
             totalMs: totalDurationMs
         },
-        storyboardPath,
-        pagePlans: pagePlanPayload
+        storyboardModelName: storyboardStage.model,
+        imageModelName: env.doubao.imageModel
     });
 }

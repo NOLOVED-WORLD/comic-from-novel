@@ -25,6 +25,18 @@ export const env = {
             return Number.isNaN(parsed) ? undefined : parsed;
         })()
     },
+    memory: {
+        provider: process.env.MEMORY_LLM_PROVIDER
+            || process.env.STORYBOARD_LLM_PROVIDER
+            || "deepseek",
+        model: process.env.MEMORY_LLM_MODEL || undefined,
+        temperature: (() => {
+            const raw = process.env.MEMORY_LLM_TEMPERATURE;
+            if (!raw) return undefined;
+            const parsed = Number.parseFloat(raw);
+            return Number.isNaN(parsed) ? undefined : parsed;
+        })()
+    },
     deepseek: {
         baseURL: optionalEnv("DEEPSEEK_BASE_URL") || "https://api.deepseek.com",
         apiKey: optionalEnv("DEEPSEEK_API_KEY"),

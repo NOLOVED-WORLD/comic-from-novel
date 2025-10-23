@@ -123,7 +123,7 @@ export const StoryboardSchema = z.object({
     themes: z.array(z.string()).min(2),
     style: z.enum(["manga-bw","manga-color","cartoon","watercolor"]).default("manga-bw"),
     roles: z.array(RoleSchema).min(1),
-    narrativeOutline: z.array(NarrativeBeatSchema).min(2),
+    narrativeOutline: z.array(NarrativeBeatSchema).min(1),
     layout: z.literal("vertical-scroll").default("vertical-scroll"),
     pageSize: PageSizeSchema.default(DEFAULT_PAGE_SIZE),
     pages: z.array(PageSchema).min(1).max(16)

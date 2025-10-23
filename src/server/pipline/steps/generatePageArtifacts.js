@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import pLimit from "p-limit";
 import { generateImages } from "@/server/image/doubao";
+import { toPublicPath } from "@/server/pipline/utils";
 
 const CONTENT_TYPE_EXTENSION = {
     "image/jpeg": ".jpg",
@@ -27,7 +28,7 @@ function inferExtension(url, contentType) {
     return ".jpg";
 }
 
-async function downloadImageToFile({ url, pageIndex, variantIndex, outDir, runId, logger }) {
+async function downloadImageToFile({ url, pageIndex, variantIndex, outputDir, logger }) {
     const variantLog = logger.child({ pageIndex, variant: variantIndex + 1 });
     let response;
     try {
@@ -53,13 +54,13 @@ async function downloadImageToFile({ url, pageIndex, variantIndex, outDir, runId
     const fileName = variantIndex === 0
         ? `page_${pageIndex}${extension}`
         : `page_${pageIndex}_variant_${variantIndex + 1}${extension}`;
-    const absolutePath = path.join(outDir, fileName);
+    const absolutePath = path.join(outputDir, fileName);
 
     await fs.writeFile(absolutePath, buffer);
 
-    const relativePath = path.posix.join("/comics", `run-${runId}`, fileName);
-    variantLog.debug({ relativePath }, "豆包图片已保存到本地");
-    return relativePath;
+    const publicPath = toPublicPath(absolutePath);
+    variantLog.debug({ publicPath }, "豆包图片已保存到本地");
+    return publicPath;
 }
 
 function buildSequentialPrompt(plan, continuityHistory) {
@@ -79,8 +80,8 @@ function buildParallelPrompt(plan) {
  * 根据页面计划批量调用图像生成服务，并收集远程图片 URL 及元信息。
  * @param {object} params 调度参数集合。
  * @param {Array} params.plans 分镜页面计划。
- * @param {number} params.runId 本次流水线唯一标识，用于日志与文件命名。
- * @param {string} params.outDir 输出目录的绝对路径。
+ * @param {number|string} params.runId 本次流水线唯一标识，用于日志与文件命名。
+ * @param {string} params.outputDir 输出目录的绝对路径。
  * @param {string} params.pageSize 目标图片尺寸，形如 `1080x5400`。
  * @param {number} params.pageImageCount 每页保留的图片变体数量。
  * @param {boolean} params.sequentialPages 是否按顺序逐页生成，保障上下文衔接。
@@ -92,7 +93,7 @@ function buildParallelPrompt(plan) {
 export async function generatePageArtifacts({
     plans,
     runId,
-    outDir,
+    outputDir,
     pageSize,
     pageImageCount,
     sequentialPages,
@@ -152,10 +153,11 @@ export async function generatePageArtifacts({
             files: [],
             urls: [],
             references: referenceUrls,
-            script: {
+            pagePlan: {
+                idx: plan.idx,
                 prompt: promptText,
-                planIdx: plan.idx,
-                continuityNote: plan.continuityNote
+                continuityNote: plan.continuityNote,
+                page: plan.page
             }
         };
 
@@ -172,8 +174,7 @@ export async function generatePageArtifacts({
                         url: image.url,
                         pageIndex: plan.idx + 1,
                         variantIndex: variantIdx,
-                        outDir,
-                        runId,
+                        outputDir,
                         logger: pageLog
                     });
                     pageResult.files.push({ path: savedRelativePath, meta: image.meta });

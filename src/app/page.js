@@ -2,7 +2,6 @@
 import {useMemo, useState} from "react";
 
 export default function Home() {
-
     const [novel, setNovel] = useState("");
     const [loading, setLoading] = useState(false);
     const [pageStyle, setPageStyle] = useState("manga-bw");
@@ -10,6 +9,8 @@ export default function Home() {
     const [out, setOut] = useState(null);
     const [status, setStatus] = useState("");
     const [statusType, setStatusType] = useState("info");
+    const [sessionId, setSessionId] = useState(null);
+    const [latestRunId, setLatestRunId] = useState(null);
 
     const maxChars = 10000;
     const novelLength = novel.length;
@@ -21,6 +22,15 @@ export default function Home() {
         if (!out?.pageArtifacts || !Array.isArray(out.pageArtifacts)) return [];
         return out.pageArtifacts;
     }, [out]);
+    const outputDirHint = useMemo(() => {
+        if (!pageArtifacts.length) return null;
+        const firstPath = pageArtifacts[0]?.files?.[0]?.path;
+        if (typeof firstPath !== "string") return null;
+        const trimmed = firstPath.trim();
+        if (!trimmed) return null;
+        const lastSlash = trimmed.lastIndexOf("/");
+        return lastSlash > 0 ? trimmed.slice(0, lastSlash) : trimmed;
+    }, [pageArtifacts]);
 
     const loadingPlaceholderCount = out?.pages && out.pages > 0 ? out.pages : 1;
 
@@ -30,15 +40,25 @@ export default function Home() {
         setLoading(true);
         setOut(null);
         try {
+            const payload = {
+                excerptText: novel,
+                pageStyle,
+                pageSize
+            };
+            if (sessionId) {
+                payload.sessionId = sessionId;
+            }
             const res = await fetch("/api/run", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({novel, pageStyle, pageSize})
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "failed");
             setOut(data);
-            setStatus(`生成完成！共 ${data.pages} 张竖版长图（含 ${data.panels} 个分镜），绘制分辨率 ${data.pageSize || pageSize}。`);
+            setSessionId(data.sessionId || sessionId || null);
+            setLatestRunId(data.runId || null);
+            setStatus(`生成完成！共 ${data.pages} 张竖版长图（含 ${data.panels} 个分镜），绘制分辨率 ${data.pageSize || pageSize}。Session: ${data.sessionId || sessionId || "-"}；Run: ${data.runId || "-"}`);
             setStatusType("success");
         } catch (e) {
             setStatus(`生成失败：${String(e.message || e)}`);
@@ -156,16 +176,17 @@ export default function Home() {
                 {!loading && out && (
                     <>
                         <div className="status-banner success" style={{marginTop: 28}}>
-                            已生成 {out.pages} 张漫画页面（共 {out.panels} 个分镜），文件保存在 {out.outDir}。
+                            已生成 {out.pages} 张漫画页面（共 {out.panels} 个分镜）。
+                            {outputDirHint
+                                ? `主要文件写入 ${outputDirHint}，下方可直接预览。`
+                                : "产物已写入公共目录，可通过下方预览访问。"}
                             分辨率 {out.pageSize || pageSize}，生成模式为 {out.sequentialPages ? "串行" : "并行"}。
                             剧本阶段 {((out.durations?.scriptMs ?? 0) / 1000).toFixed(2)} s，图像阶段 {((out.durations?.imageMs ?? 0) / 1000).toFixed(2)} s，总耗时 {((out.durations?.totalMs ?? 0) / 1000).toFixed(2)} s。
+                            <br />
+                            当前 Session ID：{sessionId || out.sessionId || "-"}；最新 Run ID：{latestRunId || out.runId || "-"}
                         </div>
                         <div className="panel-grid">
-                            {(pageArtifacts.length ? pageArtifacts : Array.from({length: out.pages}).map((_, i) => ({
-                                pageIndex: i + 1,
-                                files: [{path: `${out.outDir}/page_${i + 1}.png`}],
-                                urls: []
-                            }))).map(page => (
+                            {pageArtifacts.length ? pageArtifacts.map(page => (
                                 <div className="panel-card" key={`page-${page.pageIndex}`}>
                                     <h3>第 {page.pageIndex} 张页面</h3>
                                     {(page.files || []).map((file, idx) => (
@@ -181,7 +202,12 @@ export default function Home() {
                                         </figure>
                                     ))}
                                 </div>
-                            ))}
+                            )) : (
+                                <div className="panel-card" key="placeholder">
+                                    <h3>暂无页面产物</h3>
+                                    <p className="panel-meta">生成任务完成但未返回图像文件，请检查后端日志。</p>
+                                </div>
+                            )}
                         </div>
                     </>
                 )}

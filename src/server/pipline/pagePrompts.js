@@ -1,10 +1,20 @@
 /**
  * 将分镜结构转化为绘图提示计划，保证每页包含统一风格与剧情承接信息。
  * @param {import("@/server/storyboard/schema").StoryboardSchema} storyboard 验证后的分镜数据。
- * @param {{stylePrompt: string, pageSize: string}} options 风格关键字与目标尺寸。
+ * @param {{stylePrompt: string, pageSize: string, memorySummary?: object}} options 风格关键字与目标尺寸。
  * @returns {Array<{idx:number,page:any,basePrompt:string,continuityNote:string}>} 绘图计划，供后续生成使用。
  */
-export function buildPagePlans(storyboard, { stylePrompt, pageSize }) {
+export function buildPagePlans(storyboard, { stylePrompt, pageSize, memorySummary }) {
+    const memoryRoles = new Map(
+        (memorySummary?.roles || []).map(role => [role.name, role])
+    );
+    const worldHighlights = (memorySummary?.world || [])
+        .map(item => `${item.name}：${item.description}`)
+        .join(" / ");
+    const styleHighlights = (memorySummary?.style || [])
+        .map(item => `${item.label}=>${item.description}`)
+        .join(" / ");
+
     const globalStoryNotes = [
         storyboard.logline ? `Logline: ${storyboard.logline}` : null,
         storyboard.premise ? `Premise: ${storyboard.premise}` : null,
@@ -14,12 +24,15 @@ export function buildPagePlans(storyboard, { stylePrompt, pageSize }) {
 
     const roleDirectives = storyboard.roles.map(role => {
         const { appearance, personality } = role;
+        const memoryRole = memoryRoles.get(role.name);
+        const visualAnchor = memoryRole?.visualCard || role.visualCard;
+        const appearanceOverride = memoryRole?.appearance || {};
         return [
-            `${role.name}: ${role.visualCard}`,
-            `physique ${appearance.physique}`,
-            `features ${appearance.features}`,
-            `attire ${appearance.attire}`,
-            `palette ${appearance.palette}`,
+            `${role.name}: ${visualAnchor}`,
+            `physique ${appearanceOverride.physique || appearance.physique}`,
+            `features ${appearanceOverride.features || appearance.features}`,
+            `attire ${appearanceOverride.attire || appearance.attire}`,
+            `palette ${appearanceOverride.palette || appearance.palette}`,
             `traits ${personality.traits.join("/")}`,
             `voice ${personality.voice}`
         ].join("; ");
@@ -78,6 +91,8 @@ export function buildPagePlans(storyboard, { stylePrompt, pageSize }) {
             `时间线：${page.timeline}`,
             `排布：${page.layout}`,
             `氛围：${page.mood}`,
+            worldHighlights ? `世界观：${worldHighlights}` : null,
+            styleHighlights ? `风格锚点：${styleHighlights}` : null,
             continuity,
             beatContext,
             `分镜拆解：${panelDetails}`

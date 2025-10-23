@@ -24,14 +24,44 @@ function stripNullFields(value) {
     return value;
 }
 
+function normaliseStoryboardInput(input) {
+    if (typeof input === "string") {
+        return {
+            sessionId: "legacy-session",
+            runId: `legacy-${Date.now()}`,
+            excerptText: input,
+            memorySnapshotSummary: undefined,
+            userInstructions: undefined
+        };
+    }
+    if (!input || typeof input !== "object") {
+        throw new Error("generateStoryboard 需要提供 excerptText 或配置对象");
+    }
+    return {
+        sessionId: input.sessionId || "session-temp",
+        runId: input.runId || `run-${Date.now()}`,
+        excerptText: input.excerptText || "",
+        memorySnapshotSummary: input.memorySnapshotSummary,
+        userInstructions: input.userInstructions
+    };
+}
+
 /**
  * 调用 LLM 生成分镜并进行严格校验，保证输出可被后续流水线消费。
- * @param {string} novel 完整小说/剧本文本。
- * @param {{style?:string,pageSize?:string,temperature?:number}} options 模型配置与目标参数。
- * @returns {Promise<import("@/server/storyboard/schema").StoryboardSchema>} 验证后的分镜对象。
+ * @param {object|string} payload 当为字符串时视作整篇小说文本；建议传入对象以携带 session/run 信息。
+ * @param {{style?:string,pageSize?:string,temperature?:number,provider?:string,model?:string}} options 模型配置与目标参数。
+ * @returns {Promise<{storyboard:import("@/server/storyboard/schema").StoryboardSchema,provider:string,model:string,promptMeta:object}>}
  * @throws {Error} 当 LLM 输出不合规或校验失败时抛出。
  */
-export async function generateStoryboard(novel, options = {}) {
+export async function generateStoryboard(payload, options = {}) {
+    const {
+        sessionId,
+        runId,
+        excerptText,
+        memorySnapshotSummary,
+        userInstructions
+    } = normaliseStoryboardInput(payload);
+
     const {
         style = "manga-bw",
         pageSize = DEFAULT_PAGE_SIZE,
@@ -40,7 +70,15 @@ export async function generateStoryboard(novel, options = {}) {
     } = options;
 
     const resolvedPageSize = PageSizeSchema.parse(pageSize);
-    const { system, user, meta } = buildStoryboardPrompt(novel, style, resolvedPageSize);
+    const { system, user, meta } = buildStoryboardPrompt({
+        sessionId,
+        runId,
+        excerptText,
+        style,
+        pageSize: resolvedPageSize,
+        memorySnapshotSummary,
+        userInstructions
+    });
     const defaultTemperature = Number.isFinite(env.storyboard.temperature) ? env.storyboard.temperature : 0.4;
     const temperature = temperatureOverride ?? defaultTemperature;
     const { client, model, provider } = resolveStoryboardProvider(providerOptions);
@@ -51,16 +89,18 @@ export async function generateStoryboard(novel, options = {}) {
         style,
         pageSize: resolvedPageSize,
         temperature,
-        novelLength: meta.novelLength,
-        novelPreview: meta.novelPreview
+        sessionId,
+        runId,
+        excerptLength: meta.excerptLength,
+        excerptPreview: meta.excerptPreview
     }, "Requesting storyboard from LLM provider");
 
     try {
         const response = await client.chat.completions.create({
             model,
             temperature,
-            response_format: {type: "json_object"},
-            messages: [{role: "system", content: system}, {role: "user", content: user}]
+            response_format: { type: "json_object" },
+            messages: [{ role: "system", content: system }, { role: "user", content: user }]
         });
 
         const message = response?.choices?.[0]?.message?.content || "{}";
@@ -70,23 +110,14 @@ export async function generateStoryboard(novel, options = {}) {
             usage: response?.usage,
             provider
         }, "Received storyboard metadata from provider");
-        log.debug({ rawContent: message, provider }, "Storyboard raw content from provider");
+        log.debug({
+            provider,
+            sessionId,
+            runId,
+            rawContent: message
+        }, "Storyboard raw content from provider");
 
         const json = stripNullFields(JSON.parse(message));
-        const outlineCount = Array.isArray(json?.narrativeOutline) ? json.narrativeOutline.length : 0;
-        const pageCountRaw = Array.isArray(json?.pages) ? json.pages.length : 0;
-
-        if (outlineCount < 3) {
-            const err = new Error(`LLM 返回的 narrativeOutline 只有 ${outlineCount} 条，低于最低要求 3 条，请检查提示词执行情况`);
-            log.warn({ outlineCount, pageCount: pageCountRaw, provider, model }, "Storyboard outline too short");
-            throw err;
-        }
-
-        if (pageCountRaw < 3) {
-            const err = new Error(`LLM 返回的 pages 仅 ${pageCountRaw} 张，低于最低要求 3 张，请检查提示词执行情况`);
-            log.warn({ outlineCount, pageCount: pageCountRaw, provider, model }, "Storyboard pages too few");
-            throw err;
-        }
 
         const storyboard = StoryboardSchema.parse({
             ...json,
@@ -100,10 +131,23 @@ export async function generateStoryboard(novel, options = {}) {
         });
         const pageCount = storyboard.pages.length;
         const panelCount = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
-        log.info({ pageCount, panelCount, provider, model, pageSize: storyboard.pageSize }, "Storyboard parsed and validated");
-        return storyboard;
+        log.info({
+            pageCount,
+            panelCount,
+            provider,
+            model,
+            pageSize: storyboard.pageSize,
+            sessionId,
+            runId
+        }, "Storyboard parsed and validated");
+        return {
+            storyboard,
+            provider,
+            model,
+            promptMeta: meta
+        };
     } catch (error) {
-        log.error({ err: error, provider, model }, "Failed to generate storyboard");
+        log.error({ err: error, provider, model, sessionId, runId }, "Failed to generate storyboard");
         throw error;
     }
 }

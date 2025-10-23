@@ -3,7 +3,7 @@ import AssistantMessage from './AssistantMessage'
 
 export default function MessageList({ messages }) {
   return (
-    <div className="p-4 space-y-6">
+    <div className="p-5 space-y-6">
       {messages.map((message) => (
         <div key={message.id} className="flex flex-col">
           {message.type === 'user' ? (

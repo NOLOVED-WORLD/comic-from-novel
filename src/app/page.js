@@ -73,6 +73,7 @@ export default function Home() {
             timestamp: new Date(),
           };
         }
+        console.log("newMessages", newMessages);
         return newMessages;
       });
       
@@ -100,13 +101,13 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+    <div className="min-h-screen bg-gradient-to-br">
       <Header />
       
       <main className="container mx-auto px-4 py-4 h-[calc(100vh-80px)]">
         <div className="max-w-4xl mx-auto h-full flex flex-col">
           {/* 聊天消息区域 */}
-          <div className="flex-1 overflow-y-auto mb-4 rounded-2xl bg-white shadow-sm">
+          <div className="flex-1 mb-4 rounded-2xl pt-14 pb-68 ">
             {messages.length === 0 ? (
               <div className="h-full flex items-center justify-center">
                 <div className="text-center p-8">
@@ -125,21 +126,25 @@ export default function Home() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* 输入区域 */}
-          <div className="bg-white rounded-2xl shadow-lg p-4">
-            <ChatInput
-              novel={novel}
-              setNovel={setNovel}
-              onGenerate={onGen}
-              loading={loading}
-              canSubmit={canSubmit}
-              remainingChars={remainingChars}
-              maxChars={maxChars}
-              selectedStyle={pageStyle}
-              onStyleChange={setPageStyle}
-              pageSize={pageSize}
-              onPageSizeChange={setPageSize}
-            />
+          {/* 固定底部的输入区域（外层 fixed，内层允许交互） */}
+          <div className="fixed left-0 right-0 bottom-0 flex justify-center z-50 pointer-events-none ">
+            <div className="w-full max-w-4xl px-4 pointer-events-auto ">
+              <div className="bg-white rounded-2xl shadow-lg p-4 border border-gray-100">
+                <ChatInput
+                  novel={novel}
+                  setNovel={setNovel}
+                  onGenerate={onGen}
+                  loading={loading}
+                  canSubmit={canSubmit}
+                  remainingChars={remainingChars}
+                  maxChars={maxChars}
+                  selectedStyle={pageStyle}
+                  onStyleChange={setPageStyle}
+                  pageSize={pageSize}
+                  onPageSizeChange={setPageSize}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </main>

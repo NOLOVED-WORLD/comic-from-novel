@@ -48,6 +48,7 @@ export default function Home() {
       timestamp: new Date(),
     };
     setMessages(prev => [...prev, loadingMessage]);
+    console.log("messages",messages)
     
     try {
       const res = await fetch("/api/run", {
@@ -73,7 +74,6 @@ export default function Home() {
             timestamp: new Date(),
           };
         }
-        console.log("newMessages", newMessages);
         return newMessages;
       });
       

@@ -39,12 +39,6 @@ export default function ChatInput({
     }
   };
 
-  const exampleNovels = [
-    "在一个遥远的未来世界，人类已经掌握了星际旅行技术。年轻的探险家李雪站在飞船的观景窗前，望着窗外璀璨的星河，心中充满了对未知世界的向往。",
-    "古老的寺庙隐藏在深山之中，青石板路上铺满了落叶。一位老僧缓缓走过，手中的佛珠随着步伐轻轻摆动，发出清脆的声响。",
-    "赛博朋克都市的夜晚，霓虹灯光在雨中闪烁。黑客小林在拥挤的街道上快速穿行，她的机械义眼扫描着周围的环境，寻找着目标。",
-  ];
-
   return (
     <div className="p-0">
       {/* 顶部选项栏 - 放在输入框内部 */}
@@ -60,7 +54,7 @@ export default function ChatInput({
                 className="appearance-none px-3 py-1 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500 pr-8"
               >
                 {pageSizes.map((size) => (
-                  <option key={size.id} value={size.id}>
+                  <option key={size.id} value={size.name}>
                     {size.name}
                   </option>
                 ))}
@@ -172,7 +166,7 @@ export default function ChatInput({
                 : "bg-gray-100 text-gray-500"
             }`}
           >
-            {remainingChars}/{maxChars}
+            {maxChars-remainingChars}/{maxChars}
           </div>
         </div>
       </div>

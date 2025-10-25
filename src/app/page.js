@@ -11,7 +11,7 @@ export default function Home() {
   const [pageStyle, setPageStyle] = useState("manga-bw");
   const [pageSize, setPageSize] = useState("1080X5400");
   const [messages, setMessages] = useState([]);
-  const [sessionId, setSessionId] = useState(null); // ✅ 新增：用于保存后端返回的 sessionId
+  const [sessionId, setSessionId] = useState(null); 
   const messagesEndRef = useRef(null);
 
   const maxChars = 10000;
@@ -50,7 +50,6 @@ export default function Home() {
     setMessages(prev => [...prev, loadingMessage]);
 
     try {
-      // ✅ 修改：增加 sessionId 传参
       const res = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -82,7 +81,7 @@ export default function Home() {
             images: data.pageArtifacts || [],
             style: pageStyle,
             pageSize: pageSize,
-            sessionId: data.sessionId, // ✅ 记录在消息中（可用于调试或回溯）
+            sessionId: data.sessionId,
             timestamp: new Date(),
           };
         }

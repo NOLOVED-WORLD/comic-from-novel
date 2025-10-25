@@ -11,6 +11,7 @@ export default function Home() {
   const [pageStyle, setPageStyle] = useState("manga-bw");
   const [pageSize, setPageSize] = useState("1080X5400");
   const [messages, setMessages] = useState([]);
+  const [sessionId, setSessionId] = useState(null); // ✅ 新增：用于保存后端返回的 sessionId
   const messagesEndRef = useRef(null);
 
   const maxChars = 10000;
@@ -36,9 +37,8 @@ export default function Home() {
     };
     
     setMessages(prev => [...prev, userMessage]);
-    
     setLoading(true);
-    
+
     // 添加AI加载消息
     const loadingMessage = {
       id: Date.now() + 1,
@@ -48,17 +48,28 @@ export default function Home() {
       timestamp: new Date(),
     };
     setMessages(prev => [...prev, loadingMessage]);
-    console.log("messages",messages)
-    
+
     try {
+      // ✅ 修改：增加 sessionId 传参
       const res = await fetch("/api/run", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({novel, pageStyle, pageSize})
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          novel,
+          pageStyle,
+          pageSize,
+          sessionId: sessionId || undefined, // 若已有则携带，否则后端创建新会话
+        }),
       });
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "failed");
-      
+
+      // ✅ 保存新的 sessionId，用于下一轮生成
+      if (data.sessionId) {
+        setSessionId(data.sessionId);
+      }
+
       // 替换加载消息为实际结果
       setMessages(prev => {
         const newMessages = [...prev];
@@ -71,12 +82,13 @@ export default function Home() {
             images: data.pageArtifacts || [],
             style: pageStyle,
             pageSize: pageSize,
+            sessionId: data.sessionId, // ✅ 记录在消息中（可用于调试或回溯）
             timestamp: new Date(),
           };
         }
         return newMessages;
       });
-      
+
       // 清空输入框
       setNovel("");
     } catch (e) {
@@ -126,9 +138,9 @@ export default function Home() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* 固定底部的输入区域（外层 fixed，内层允许交互） */}
-          <div className="fixed left-0 right-0 bottom-0 flex justify-center z-50 pointer-events-none ">
-            <div className="w-full max-w-4xl px-4 pointer-events-auto ">
+          {/* 固定底部输入区域 */}
+          <div className="fixed left-0 right-0 bottom-0 flex justify-center z-40 pointer-events-none">
+            <div className="w-full max-w-4xl px-4 pointer-events-auto">
               <div className="bg-white rounded-2xl shadow-lg p-4 border border-gray-100">
                 <ChatInput
                   novel={novel}

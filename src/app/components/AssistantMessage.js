@@ -33,7 +33,7 @@ export default function AssistantMessage({ message }) {
               
               {message.images?.length > 0 && (
                 <div className="space-y-4 mt-3">
-                  {message.images.map((imageUrl, index) => (
+                  {message.images.map((image, index) => (
                     <div
                       key={index}
                       className="border rounded-lg overflow-hidden bg-white cursor-pointer hover:shadow-lg transition"
@@ -43,7 +43,7 @@ export default function AssistantMessage({ message }) {
                       }}
                     >
                       <img
-                        src={imageUrl}
+                        src={image.files.path}
                         alt={`生成画面 ${index + 1}`}
                         className="w-full h-auto"
                       />

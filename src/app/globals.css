@@ -32,3 +32,23 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
 }
+
+/* 当阅读器打开时，将主应用收缩到左侧 50% 并使固定底部区域跟随 */
+.ai-app {
+  width: 100%;
+  transition: width 300ms ease;
+}
+
+body.reader-open .ai-app {
+  width: 50%;
+}
+
+.fixed-app-bottom {
+  width: 100%;
+  transition: width 300ms ease;
+  left: 0;
+}
+
+body.reader-open .fixed-app-bottom {
+  width: 50%;
+}

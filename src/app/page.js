@@ -113,10 +113,11 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br">
-      <Header />
-      
-      <main className="container mx-auto px-4 py-4 h-[calc(100vh-80px)]">
-        <div className="max-w-4xl mx-auto h-full flex flex-col">
+      <div className="ai-app transition-all duration-300">
+        <Header />
+
+        <main className="container mx-auto px-4 py-4 h-[calc(100vh-80px)]">
+          <div className="max-w-4xl mx-auto h-full flex flex-col">
           {/* 聊天消息区域 */}
           <div className="flex-1 mb-4 rounded-2xl pt-14 pb-68 ">
             {messages.length === 0 ? (
@@ -138,7 +139,7 @@ export default function Home() {
           </div>
 
           {/* 固定底部输入区域 */}
-          <div className="fixed left-0 right-0 bottom-0 flex justify-center z-40 pointer-events-none">
+          <div className="fixed left-0 bottom-0 flex justify-center z-40 pointer-events-none fixed-app-bottom">
             <div className="w-full max-w-4xl px-4 pointer-events-auto">
               <div className="bg-white rounded-2xl shadow-lg p-4 border border-gray-100">
                 <ChatInput
@@ -157,8 +158,9 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </div>
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

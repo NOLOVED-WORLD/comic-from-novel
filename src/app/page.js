@@ -133,7 +133,7 @@ export default function Home() {
                 </div>
               </div>
             ) : (
-              <MessageList messages={messages} />
+              <MessageList messages={messages} onUpdateMessage={(id, patch) => setMessages(prev => prev.map(m => m.id === id ? { ...m, ...patch } : m))} />
             )}
             <div ref={messagesEndRef} />
           </div>

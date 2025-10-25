@@ -2,7 +2,7 @@ import { useState } from "react"
 import LoadingMessage from './LoadingMessage'
 import ComicReaderDrawer from './ComicReaderDrawer'
 
-export default function AssistantMessage({ message }) {
+export default function AssistantMessage({ message, onUpdateMessage }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
 
@@ -75,6 +75,18 @@ export default function AssistantMessage({ message }) {
             images={message.images}
             currentIndex={currentIndex}
             setCurrentIndex={setCurrentIndex}
+            sessionId={message.sessionId}
+            messageId={message.id}
+            onSave={(pageArtifact, page, pageIndex) => {
+              // Update the message images locally in the conversation
+              try {
+                const updated = Array.isArray(message.images) ? [...message.images] : []
+                updated[pageIndex] = pageArtifact
+                onUpdateMessage?.(message.id, { images: updated })
+              } catch (e) {
+                console.error('保存页面失败', e)
+              }
+            }}
           />
         )}
       </div>

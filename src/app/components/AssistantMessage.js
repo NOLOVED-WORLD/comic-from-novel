@@ -33,8 +33,14 @@ export default function AssistantMessage({ message }) {
               
               {message.images?.length > 0 && (
                 <div className="space-y-4 mt-3">
-                  {message.images.map((image, index) => (
-                    <div
+                  {message.images.map((image, index) => {
+                    const raw = image?.files?.[0]?.path || (typeof image === 'string' ? image : '')
+                    const src = /^https?:\/\//i.test(raw)
+                      ? raw
+                      : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
+
+                    return (
+                      <div
                       key={index}
                       className="border rounded-lg overflow-hidden bg-white cursor-pointer hover:shadow-lg transition"
                       onClick={() => {
@@ -43,7 +49,8 @@ export default function AssistantMessage({ message }) {
                       }}
                     >
                       <img
-                        src={image.files.path}
+                        // `src` is either a full URL or a path under `/` (served from `public/`)
+                        src={src}
                         alt={`生成画面 ${index + 1}`}
                         className="w-full h-auto"
                       />
@@ -52,7 +59,8 @@ export default function AssistantMessage({ message }) {
                         <span>{message.style} • {message.pageSize}</span>
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>

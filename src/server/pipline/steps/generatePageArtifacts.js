@@ -131,23 +131,6 @@ export async function generatePageArtifacts({
             }, "Applying context image references");
         }
 
-        const images = await generateImages({
-            prompt: promptText,
-            size: pageSize,
-            maxImages: pageImageCount,
-            sequential: sequentialPages,
-            references
-        });
-
-        const imagesToPersist = images.slice(0, pageImageCount);
-        if (imagesToPersist.length < images.length) {
-            pageLog.warn({
-                requested: pageImageCount,
-                received: images.length,
-                persisted: imagesToPersist.length
-            }, "Doubao returned more images than requested; extra variants ignored");
-        }
-
         const pageResult = {
             pageIndex: plan.idx + 1,
             files: [],
@@ -160,6 +143,37 @@ export async function generatePageArtifacts({
                 page: plan.page
             }
         };
+
+        let images;
+        try {
+            images = await generateImages({
+                prompt: promptText,
+                size: pageSize,
+                maxImages: pageImageCount,
+                sequential: sequentialPages,
+                references
+            });
+        } catch (err) {
+            if (err?.code === "DOUBAO_SENSITIVE_OUTPUT") {
+                pageResult.skipReason = err.message || "Doubao blocked image output due to sensitive content";
+                pageLog.warn({
+                    err: err.message,
+                    references: referenceUrls
+                }, "Doubao blocked sensitive content output for page; skipping artifacts");
+                pageOutputs.push(pageResult);
+                return pageResult;
+            }
+            throw err;
+        }
+
+        const imagesToPersist = images.slice(0, pageImageCount);
+        if (imagesToPersist.length < images.length) {
+            pageLog.warn({
+                requested: pageImageCount,
+                received: images.length,
+                persisted: imagesToPersist.length
+            }, "Doubao returned more images than requested; extra variants ignored");
+        }
 
         for (let variantIdx = 0; variantIdx < imagesToPersist.length; variantIdx += 1) {
             const image = imagesToPersist[variantIdx];

@@ -72,7 +72,8 @@ export async function extractMemoryCandidates({
             messages: [
                 { role: "system", content: system },
                 { role: "user", content: user }
-            ]
+            ],
+            max_tokens: 32 * 1024
         });
 
         const message = response?.choices?.[0]?.message?.content ?? "{}";

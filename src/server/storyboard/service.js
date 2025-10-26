@@ -100,7 +100,8 @@ export async function generateStoryboard(payload, options = {}) {
             model,
             temperature,
             response_format: { type: "json_object" },
-            messages: [{ role: "system", content: system }, { role: "user", content: user }]
+            messages: [{ role: "system", content: system }, { role: "user", content: user }],
+            max_tokens: 32 * 1024
         });
 
         const message = response?.choices?.[0]?.message?.content || "{}";

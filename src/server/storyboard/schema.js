@@ -66,7 +66,7 @@ const PanelTransitionSchema = z.object({
 export const PanelSchema = z.object({
     id: z.string(),
     beatId: z.string(), // 对应该分镜所属的节奏/页面
-    shot: z.enum(["ECU","CU","MCU","MS","FS","WS","OTS","BirdsEye","LowAngle","DutchAngle"]),
+    shot: z.enum(["ECU", "CU", "MCU", "MS", "FS", "WS", "OTS", "BirdsEye", "LowAngle", "DutchAngle"]),
     focus: z.string(), // 镜头重点
     setting: z.object({
         time: z.string(), // 时间、时段
@@ -120,9 +120,9 @@ export const StoryboardSchema = z.object({
     logline: z.string(),
     premise: z.string(),
     tone: z.string(),
-    themes: z.array(z.string()).min(2),
-    style: z.enum(["manga-bw","manga-color","cartoon","watercolor"]).default("manga-bw"),
-    roles: z.array(RoleSchema).min(1),
+    themes: z.array(z.string()),
+    style: z.enum(["manga-bw", "manga-color", "cartoon", "watercolor"]).default("manga-bw"),
+    roles: z.array(RoleSchema),
     narrativeOutline: z.array(NarrativeBeatSchema).min(1),
     layout: z.literal("vertical-scroll").default("vertical-scroll"),
     pageSize: PageSizeSchema.default(DEFAULT_PAGE_SIZE),

@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const optionalString = () => z.preprocess(
+    value => value == null ? undefined : value,
+    z.string().optional()
+);
+
 export const MemoryNoteSourceSchema = z.object({
     excerptFingerprint: z.string().optional(),
     runId: z.string().optional(),
@@ -89,31 +94,28 @@ export const MemorySessionSchema = z.object({
 
 export const MemoryExtractionCharacterSchema = z.object({
     name: z.string(),
-    role: z.string().optional(),
+    role: optionalString(),
     synopsis: z.string(),
-    visualCard: z.string().optional(),
+    visualCard: optionalString(),
     appearance: z.object({
-        physique: z.string().optional(),
-        features: z.string().optional(),
-        attire: z.string().optional(),
-        palette: z.string().optional()
+        physique: optionalString(),
+        features: optionalString(),
+        attire: optionalString(),
+        palette: optionalString()
     }).partial().optional(),
     personality: z.object({
         traits: z.array(z.string()).default([]),
-        motivations: z.string().optional(),
-        conflict: z.string().optional(),
-        voice: z.string().optional()
+        motivations: optionalString(),
+        conflict: optionalString(),
+        voice: optionalString()
     }).partial().optional(),
     relationships: z.array(z.object({
         target: z.string(),
         dynamic: z.string()
     })).default([]),
-    notableItems: z.preprocess(
-        value => value == null ? undefined : value,
-        z.string().optional()
-    ),
+    notableItems: optionalString(),
     tags: z.array(z.string()).default([]),
-    evidence: z.string().optional(),
+    evidence: optionalString(),
     confidence: z.number().min(0).max(1).optional()
 }).strict();
 
@@ -122,7 +124,7 @@ export const MemoryExtractionEventSchema = z.object({
     title: z.string(),
     summary: z.string(),
     tags: z.array(z.string()).default([]),
-    evidence: z.string().optional(),
+    evidence: optionalString(),
     confidence: z.number().min(0).max(1).optional()
 }).strict();
 
@@ -130,7 +132,7 @@ export const MemoryExtractionWorldSchema = z.object({
     name: z.string(),
     description: z.string(),
     tags: z.array(z.string()).default([]),
-    evidence: z.string().optional(),
+    evidence: optionalString(),
     confidence: z.number().min(0).max(1).optional()
 }).strict();
 
@@ -138,7 +140,7 @@ export const MemoryExtractionStyleSchema = z.object({
     label: z.string(),
     description: z.string(),
     tags: z.array(z.string()).default([]),
-    evidence: z.string().optional(),
+    evidence: optionalString(),
     confidence: z.number().min(0).max(1).optional()
 }).strict();
 
@@ -151,7 +153,7 @@ export const MemoryExtractionResultSchema = z.object({
         title: z.string(),
         summary: z.string(),
         tags: z.array(z.string()).default([]),
-        evidence: z.string().optional(),
+        evidence: optionalString(),
         confidence: z.number().min(0).max(1).optional()
     })).default([])
 }).strict();

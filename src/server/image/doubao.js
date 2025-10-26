@@ -88,6 +88,24 @@ export async function generateImages({
 
     if (!response.ok) {
         const errorText = await response.text().catch(() => "<failed to read body>");
+        let parsedError;
+        try {
+            parsedError = JSON.parse(errorText);
+        } catch {
+            parsedError = null;
+        }
+
+        if (parsedError?.error?.code === "OutputImageSensitiveContentDetected") {
+            const sensitiveError = new Error(parsedError.error?.message || "Doubao blocked image output due to sensitive content");
+            sensitiveError.code = "DOUBAO_SENSITIVE_OUTPUT";
+            log.warn({
+                status: response.status,
+                statusText: response.statusText,
+                doubaoError: parsedError.error
+            }, "Doubao blocked image for sensitive content; skipping");
+            throw sensitiveError;
+        }
+
         const error = new Error(`Doubao image generation failed with status ${response.status}`);
         log.error({
             status: response.status,

@@ -76,32 +76,11 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
     <div className="fixed right-0 top-0 bottom-0 z-50 w-1/2 h-full">
       <div className="relative w-full h-full bg-white shadow-2xl p-4 overflow-y-auto">
 
-        {/* 更小且靠近右上角的圆形关闭按钮 */}
-        <button
-          aria-label="关闭漫画阅读器"
-          onClick={onClose}
-          className="fixed top-3 right-3 z-50 w-10 h-10 flex items-center justify-center bg-white rounded-full text-gray-700 hover:bg-gray-100  focus:outline-none focus:ring-2 focus:ring-purple-300"
-        >
-          <span className="text-base font-semibold">✕</span>
-        </button>
-
-        <div className="flex-1 overflow-y-auto" ref={scrollRef}>
-          {previewSrc ? (
-            <img
-              src={previewSrc}
-              alt={`漫画第 ${localIndex + 1} 页`}
-              className="w-full h-auto rounded-lg shadow mb-4"
-            />
-          ) : (
-            <div className="w-full h-64 flex items-center justify-center text-gray-400">无图片</div>
-          )}
-        </div>
-
-        {/* 操作按钮：导出、编辑 */}
-        <div className="absolute top-3 right-12 z-50 flex gap-2">
+        {/* 右上角按钮组：导出、编辑、关闭（统一样式） */}
+        <div className="fixed top-3 right-3 z-50 flex items-center gap-2">
           <button
+            title="导出当前图片"
             onClick={async () => {
-              // download current preview image
               try {
                 const url = previewSrc
                 const res = await fetch(url)
@@ -116,11 +95,13 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
                 console.error('导出图片失败', e)
               }
             }}
-            className="bg-white p-2 rounded-md shadow border border-gray-200 text-sm"
-            title="导出当前图片"
-          >导出</button>
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span aria-hidden>⤓</span>
+          </button>
 
           <button
+            title="编辑脚本"
             onClick={async () => {
               // open edit modal: fetch storyboard.json and load page
               try {
@@ -141,10 +122,33 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
                 alert('打开编辑器失败：' + String(e.message || e))
               }
             }}
-            className="bg-white p-2 rounded-md shadow border border-gray-200 text-sm"
-            title="编辑脚本"
-          >编辑</button>
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span aria-hidden>✎</span>
+          </button>
+
+          <button
+            aria-label="关闭漫画阅读器"
+            onClick={onClose}
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span className="text-base font-semibold">✕</span>
+          </button>
         </div>
+
+        <div className="flex-1 overflow-y-auto" ref={scrollRef}>
+          {previewSrc ? (
+            <img
+              src={previewSrc}
+              alt={`漫画第 ${localIndex + 1} 页`}
+              className="w-full h-auto rounded-lg shadow mb-4"
+            />
+          ) : (
+            <div className="w-full h-64 flex items-center justify-center text-gray-400">无图片</div>
+          )}
+        </div>
+
+        {/* 操作按钮已合并到右上角按钮组 */}
 
         <div className="flex justify-between items-center mt-3">
           <button

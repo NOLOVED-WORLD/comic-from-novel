@@ -153,9 +153,9 @@ export default function PageEditModal({
                   <div className="mb-2">
                     <div className="text-xs text-gray-600">场景 (setting)</div>
                     <div className="grid grid-cols-2 gap-2 mt-1">
-                      {['time','location','environment','lighting','weather','props'].map(key => (
+                      {Object.entries({ time: '时间', location: '地点', environment: '环境', lighting: '光线', weather: '天气', props: '道具' }).map(([key, label]) => (
                         <div key={key}>
-                          <label className="text-xs text-gray-500">{key}</label>
+                          <label className="text-xs text-gray-500">{label}</label>
                           <input className="w-full border rounded p-1 text-sm" value={(panel.setting && panel.setting[key]) || ''} onChange={(e) => updatePanelField(pIdx, `setting.${key}`, e.target.value)} />
                         </div>
                       ))}
@@ -165,9 +165,9 @@ export default function PageEditModal({
                   <div className="mb-2">
                     <div className="text-xs text-gray-600">摄影 (camera)</div>
                     <div className="grid grid-cols-3 gap-2 mt-1">
-                      {['angle','movement','framing'].map(key => (
+                      {Object.entries({ angle: '角度', movement: '运动', framing: '构图' }).map(([key, label]) => (
                         <div key={key}>
-                          <label className="text-xs text-gray-500">{key}</label>
+                          <label className="text-xs text-gray-500">{label}</label>
                           <input className="w-full border rounded p-1 text-sm" value={(panel.camera && panel.camera[key]) || ''} onChange={(e) => updatePanelField(pIdx, `camera.${key}`, e.target.value)} />
                         </div>
                       ))}

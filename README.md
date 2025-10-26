@@ -49,24 +49,11 @@ npm run dev
 ### 常用脚本
 
 ```bash
-# 代码规范检查
-npm run lint
-
-# 单元 / 集成测试（默认跳过耗时流水线）
-npm run test
-
-# 触发包含豆包绘图的流水线阶段化测试（需要有效的密钥和网络）
-npm run test:pipeline:stages
-
-# 触发完整流水线长链路测试（耗时更长）
-npm run test:pipeline:full
 
 # 生产构建与运行
 npm run build
 npm run start
 ```
-
-> 若需执行流水线相关测试，请确认 `.env.local` 中的豆包与 LLM 配置齐全，并提供测试所需小说文本（默认使用仓库中的《诛仙》片段）。
 
 ## 项目结构概览
 

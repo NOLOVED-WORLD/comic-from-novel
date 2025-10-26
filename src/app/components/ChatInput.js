@@ -3,18 +3,16 @@
 import { useState } from "react";
 
 const artStyles = [
-  { id: "manga-bw", name: "黑白漫画", emoji: "📖" },
-  { id: "manga-color", name: "彩色漫画", emoji: "🎨" },
-  { id: "manhua", name: "国漫风格", emoji: "🐉" },
-  { id: "webtoon", name: "条漫风格", emoji: "📱" },
-  { id: "anime", name: "日漫风格", emoji: "🇯🇵" },
-  { id: "realistic", name: "写实风格", emoji: "📸" },
+  { id: "manga-bw", name: "黑白网点漫画", emoji: "📖" },
+  { id: "manga-color", name: "彩色渐变漫画", emoji: "🎨" },
+  { id: "cartoon", name: "卡通赛璐风", emoji: "🎭" },
+  { id: "watercolor", name: "水彩柔光插画", emoji: "🐉" },
 ];
 
 const pageSizes = [
-  { id: "1080X5400", name: "1080×5400" },
-  { id: "1080X7200", name: "1080×7200" },
-  { id: "1440X7200", name: "1440×7200" },
+  { id: "1080X5400", name: "1080 x 5400（推荐）" },
+  { id: "2048X2048", name: "2048 x 2048" },
+  { id: "2560X1440", name: "2560 x 1440" },
 ];
 
 export default function ChatInput({
@@ -54,7 +52,7 @@ export default function ChatInput({
                 className="appearance-none px-3 py-1 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500 pr-8"
               >
                 {pageSizes.map((size) => (
-                  <option key={size.id} value={size.name}>
+                  <option key={size.id} value={size.id}>
                     {size.name}
                   </option>
                 ))}

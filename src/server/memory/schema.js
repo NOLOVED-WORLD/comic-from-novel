@@ -108,7 +108,10 @@ export const MemoryExtractionCharacterSchema = z.object({
         target: z.string(),
         dynamic: z.string()
     })).default([]),
-    notableItems: z.string().optional(),
+    notableItems: z.preprocess(
+        value => value == null ? undefined : value,
+        z.string().optional()
+    ),
     tags: z.array(z.string()).default([]),
     evidence: z.string().optional(),
     confidence: z.number().min(0).max(1).optional()

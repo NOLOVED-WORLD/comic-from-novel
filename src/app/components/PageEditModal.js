@@ -38,6 +38,22 @@ export default function PageEditModal({
     })
   }
 
+  // update top-level page fields, supports nested paths like 'continuity.fromPrevious'
+  const updatePageField = (path, value) => {
+    setEditingPage(prev => {
+      const copy = JSON.parse(JSON.stringify(prev || {}))
+      const parts = path.split('.')
+      let cur = copy
+      for (let i = 0; i < parts.length - 1; i++) {
+        const k = parts[i]
+        cur[k] = cur[k] || {}
+        cur = cur[k]
+      }
+      cur[parts[parts.length - 1]] = value
+      return copy
+    })
+  }
+
   const addCharacter = (pIdx) => {
     setEditingPage(prev => {
       const copy = JSON.parse(JSON.stringify(prev))
@@ -135,6 +151,40 @@ export default function PageEditModal({
             <div>加载中...</div>
           ) : (
             <div className="space-y-4">
+              {/* 页面属性：标题、摘要、时间线、布局、情绪、连贯性 */}
+              <div className="border rounded p-3">
+                <div className="text-sm font-medium mb-2">页面属性</div>
+                <div className="grid grid-cols-1 gap-2 mb-2">
+                  <div>
+                    <label className="text-xs text-gray-600">标题 (title)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={editingPage.title || ''} onChange={(e) => updatePageField('title', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">摘要 (summary)</label>
+                    <textarea className="w-full border rounded p-1 text-sm" rows={2} value={editingPage.summary || ''} onChange={(e) => updatePageField('summary', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">时间线 (timeline)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={editingPage.timeline || ''} onChange={(e) => updatePageField('timeline', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">布局 (layout)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={editingPage.layout || ''} onChange={(e) => updatePageField('layout', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">情绪 (mood)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={editingPage.mood || ''} onChange={(e) => updatePageField('mood', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">连贯性 - 来自前文 (continuity.fromPrevious)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={(editingPage.continuity && editingPage.continuity.fromPrevious) || ''} onChange={(e) => updatePageField('continuity.fromPrevious', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-600">连贯性 - 到下一页 (continuity.toNext)</label>
+                    <input className="w-full border rounded p-1 text-sm" value={(editingPage.continuity && editingPage.continuity.toNext) || ''} onChange={(e) => updatePageField('continuity.toNext', e.target.value)} />
+                  </div>
+                </div>
+              </div>
               {Array.isArray(editingPage.panels) && editingPage.panels.map((panel, pIdx) => (
                 <div key={panel.id} className="border rounded p-3">
                   <div className="text-sm font-medium mb-2">分镜 {pIdx + 1} — {panel.id}</div>

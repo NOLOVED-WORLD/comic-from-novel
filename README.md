@@ -19,12 +19,10 @@
 | `DOUBAO_API_KEY` | ✅ | 豆包 Seedream 绘图密钥，图片生成阶段必需。|
 | `DOUBAO_BASE_URL` | ⛔️（可选） | 豆包 API 自定义地址，默认 `https://ark.cn-beijing.volces.com/api/v3`。|
 | `DOUBAO_IMAGE_MODEL` | ⛔️ | 绘图模型，默认 `doubao-seedream-4-0-250828`。|
-| `DOUBAO_IMAGE_SIZE` | ⛔️ | 默认输出尺寸，形如 `1080x5400`。|
 | `DEEPSEEK_API_KEY` | ⛔️（推荐） | DeepSeek LLM 密钥，分镜与记忆模块默认使用。|
 | `DEEPSEEK_BASE_URL` | ⛔️ | DeepSeek API 地址，默认官方接口。|
 | `DEEPSEEK_MODEL` | ⛔️ | DeepSeek 模型名，默认 `deepseek-reasoner`。|
 | `OPENAI_API_KEY` | ⛔️ | 若切换到 OpenAI 提供分镜/记忆，可配置此密钥。|
-| `OPENAI_BASE_URL` | ⛔️ | OpenAI 兼容接口地址。|
 | `OPENAI_MODEL` | ⛔️ | OpenAI 模型名，默认 `gpt-4o-mini`。|
 | `STORYBOARD_LLM_PROVIDER` | ⛔️ | 分镜 LLM 提供商（`deepseek`/`openai`），默认 `deepseek`。|
 | `STORYBOARD_LLM_MODEL` | ⛔️ | 指定分镜模型，未配置时取对应提供商默认。|
@@ -33,12 +31,17 @@
 | `LOG_LEVEL` | ⛔️ | Pino 日志等级，例如 `info`/`debug`。|
 
 > ✅ `DOUBAO_API_KEY` 为唯一强制项；其余变量如不设置，将回退到 `src/server/config/env.js` 中的默认值。
+> ✅ `DEEPSEEK_API_KEY` 和 `OPENAI_API_KEY` 至少配置一项，否则会却少编剧脚本
 
 ### 安装依赖并启动
 
 ```bash
 # 安装依赖
 npm install
+
+# 环境变量
+export DEEPSEEK_API_KEY=xxx
+export DOUBAO_API_KEY=xxx
 
 # 启动开发服务器（默认 http://localhost:3000）
 npm run dev
@@ -63,5 +66,5 @@ npm run start
 - `public/comics`：运行后生成的会话目录，存放图片、`storyboard.json`、`manifest.json` 以及会话记忆。 
 - `诛仙.txt`：示例小说文本，可用于调试或测试。
 
-更多模块细节、数据流与角色分工请参考[《工程架构设计》](docs/工程架构设计.md)。
+更多模块细节、数据流与团队分工请参考[《工程架构设计》](docs/工程架构设计.md)。
 

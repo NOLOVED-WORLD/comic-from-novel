@@ -150,7 +150,7 @@ export default function ChatInput({
             onKeyPress={handleKeyPress}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
-            placeholder="请输入小说文本，AI将自动生成分镜和漫画画面..."
+            placeholder="请输入的小说文本，AI将自动生成分镜和漫画画面，并在后续的持续多轮对话中保持记忆，建议单次输入不要超过5000字。"
             className="w-full h-32 p-4 border border-gray-300 rounded-lg resize-none focus:border-blue-500 focus:outline-none transition-colors bg-white"
             disabled={loading}
             maxLength={maxChars}

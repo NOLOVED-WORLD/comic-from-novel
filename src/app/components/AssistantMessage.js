@@ -1,4 +1,5 @@
 import { useState } from "react"
+import Image from 'next/image'
 import LoadingMessage from './LoadingMessage'
 import ComicReaderDrawer from './ComicReaderDrawer'
 
@@ -25,40 +26,48 @@ export default function AssistantMessage({ message, onUpdateMessage }) {
       <div className="max-w-[80%]">
         <div className="bg-gray-100 rounded-2xl rounded-bl-md px-4 py-3">
           <div className="flex items-start gap-3">
-            <div className="w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center shrink-0 mt-0.5">
               <span className="text-white text-xs">AI</span>
             </div>
             <div className="flex-1">
               <p className="text-gray-700 whitespace-pre-wrap mb-3">{message.content}</p>
               
               {message.images?.length > 0 && (
-                <div className="space-y-4 mt-3">
+                <div className="flex flex-wrap gap-3 mt-3 items-start">
                   {message.images.map((image, index) => {
-                    const raw = image?.files?.[0]?.path || (typeof image === 'string' ? image : '')
-                    const src = /^https?:\/\//i.test(raw)
+                    const file = image?.files?.[0]
+                    const raw = file?.path || (typeof image === 'string' ? image : '')
+                    const base = /^https?:\/\//i.test(raw)
                       ? raw
                       : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
+                    const version = file?.meta?.seed ?? file?.meta?.updatedAt ?? ''
+                    const src = version ? base + (base.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(version) : base
 
                     return (
                       <div
-                      key={index}
-                      className="border rounded-lg overflow-hidden bg-white cursor-pointer hover:shadow-lg transition"
-                      onClick={() => {
-                        setCurrentIndex(index)
-                        setDrawerOpen(true)
-                      }}
-                    >
-                      <img
-                        // `src` is either a full URL or a path under `/` (served from `public/`)
-                        src={src}
-                        alt={`生成画面 ${index + 1}`}
-                        className="w-full h-auto"
-                      />
-                      <div className="p-2 bg-gray-50 text-xs text-gray-600 flex justify-between">
-                        <span>第 {index + 1} 页</span>
-                        <span>{message.style} • {message.pageSize}</span>
+                        key={index}
+                        className="w-1/2 sm:w-40 md:w-44 bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-transform transform hover:-translate-y-0.5 cursor-pointer"
+                        onClick={() => {
+                          setCurrentIndex(index)
+                          setDrawerOpen(true)
+                        }}
+                      >
+                        <div className="relative w-44 h-32 bg-gray-100">
+                          {/* 小卡片：固定尺寸并使用 object-cover 裁剪，保留 cache-bust 的 src */}
+                          <Image
+                            src={src}
+                            alt={`生成画面 ${index + 1}`}
+                            fill
+                            sizes="176px"
+                            className="object-cover"
+                            unoptimized
+                          />
+                        </div>
+                        <div className="p-2 bg-gray-50 text-xs text-gray-600 flex justify-between items-center">
+                          <span>第 {index + 1} 页</span>
+                          <span className="text-gray-400">{message.style}</span>
+                        </div>
                       </div>
-                    </div>
                     )
                   })}
                 </div>

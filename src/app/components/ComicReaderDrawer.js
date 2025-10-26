@@ -3,26 +3,21 @@ import { useEffect, useState, useRef } from "react"
 import PageEditModal from './PageEditModal'
 
 export default function ComicReaderDrawer({ open, onClose, images, currentIndex, setCurrentIndex, sessionId, messageId, onSave }) {
+  // Keep a normalized src list that includes a cache-busting version param when possible.
+  const [normalized, setNormalized] = useState([])
+
   useEffect(() => {
-    // Keep body scroll enabled so left-side app remains scrollable.
-    if (open) {
-      document.body.classList.add('reader-open')
-    } else {
-      document.body.classList.remove('reader-open')
-    }
-    // cleanup in case component unmounts
-    return () => {
-      document.body.classList.remove('reader-open')
-    }
-  }, [open])
-
-  if (!open) return null
-
-  // Normalize images into src strings (support object with files[0].path, plain path, or full URL)
-  const normalized = (images || []).map((img) => {
-    const raw = img?.files?.[0]?.path || (typeof img === 'string' ? img : '')
-    return /^https?:\/\//i.test(raw) ? raw : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
-  })
+    const now = Date.now()
+    const list = (images || []).map((img) => {
+      const raw = img?.files?.[0]?.path || (typeof img === 'string' ? img : '')
+      const base = /^https?:\/\//i.test(raw) ? raw : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
+      // prefer a stable version if provided (seed or updatedAt), fallback to timestamp when images change
+      const meta = img?.files?.[0]?.meta
+      const version = meta?.seed ?? meta?.updatedAt ?? now
+      return base + (base.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(version)
+    })
+    setNormalized(list)
+  }, [images])
 
   // Use local index state so navigation isn't affected by parent re-renders.
   const [localIndex, setLocalIndex] = useState(currentIndex || 0)
@@ -53,10 +48,25 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
   const [regenerating, setRegenerating] = useState(false)
   const [regeneratedArtifact, setRegeneratedArtifact] = useState(null)
 
-  // keep preview in sync with changes
+  // keep preview in sync with changes (use normalized list when images update)
   useEffect(() => {
-    setPreviewSrc(currentImage)
-  }, [currentImage])
+    setPreviewSrc(normalized[localIndex] || currentImage)
+  }, [normalized, localIndex, currentImage])
+
+  // Keep body scroll enabled so left-side app remains scrollable.
+  useEffect(() => {
+    if (open) {
+      document.body.classList.add('reader-open')
+    } else {
+      document.body.classList.remove('reader-open')
+    }
+    // cleanup in case component unmounts
+    return () => {
+      document.body.classList.remove('reader-open')
+    }
+  }, [open])
+
+  if (!open) return null
 
   const prev = () => setLocalIndex((i) => (i > 0 ? i - 1 : normalized.length - 1))
   const next = () => setLocalIndex((i) => (i < normalized.length - 1 ? i + 1 : 0))

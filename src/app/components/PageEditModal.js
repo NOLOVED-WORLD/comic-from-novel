@@ -88,6 +88,12 @@ export default function PageEditModal({
       const newSrc = `/${(newArtifact.files?.[0]?.path || '').replace(/^\/+/, '').replace(/^public\//, '')}`
       setPreviewSrc(newSrc)
       if (data.page) setEditingPage(data.page)
+      // 自动保存并替换父组件中的图片（即时更新对话和抽屉）
+      try {
+        onSave?.(newArtifact, data.page ?? editingPage, localIndex)
+      } catch (e) {
+        console.error('自动保存回调失败', e)
+      }
     } catch (e) {
       console.error('重新生成失败', e)
       alert('重新生成失败：' + String(e.message || e))
@@ -107,7 +113,7 @@ export default function PageEditModal({
 
   return (
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black bg-opacity-40">
-      <div className="bg-white w-11/12 h-4/5 rounded-lg shadow-lg overflow-hidden flex">
+      <div className="bg-white w-11/12 h-4/5 rounded-lg shadow-lg overflow-hidden flex relative">
         {/* 左：图片预览 */}
         <div className="w-1/2 p-4 overflow-auto">
           <div className="text-sm text-gray-600 mb-2">图片预览</div>
@@ -215,10 +221,24 @@ export default function PageEditModal({
               ))}
 
               <div className="flex gap-2 mt-4">
-                <button className="bg-blue-600 text-white px-4 py-2 rounded" onClick={doRegenerate}>{regenerating ? '正在生成...' : '重新生成'}</button>
-                <button className="bg-green-600 text-white px-4 py-2 rounded" onClick={handleSave}>保存并替换</button>
-                <button className="bg-gray-200 px-4 py-2 rounded" onClick={onClose}>取消</button>
+                <button
+                  className={`px-4 py-2 rounded text-white ${regenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
+                  onClick={doRegenerate}
+                  disabled={regenerating}
+                >
+                  {regenerating ? '正在生成...' : '重新生成'}
+                </button>
               </div>
+
+              {/* 生成中遮罩 */}
+              {regenerating && (
+                <div className="absolute inset-0 z-70 flex items-center justify-center bg-black bg-opacity-40">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="w-12 h-12 border-4 border-gray-300 border-t-purple-600 rounded-full animate-spin" />
+                    <div className="text-white">正在重新生成图片，请稍候…</div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

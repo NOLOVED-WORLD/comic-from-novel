@@ -1,5 +1,6 @@
 "use client"
 import { useEffect, useState, useRef } from "react"
+import Image from 'next/image'
 import PageEditModal from './PageEditModal'
 
 export default function ComicReaderDrawer({ open, onClose, images, currentIndex, setCurrentIndex, sessionId, messageId, onSave }) {
@@ -47,11 +48,17 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
   const [editingPage, setEditingPage] = useState(null)
   const [regenerating, setRegenerating] = useState(false)
   const [regeneratedArtifact, setRegeneratedArtifact] = useState(null)
+  const [isImageLoading, setIsImageLoading] = useState(true)
 
   // keep preview in sync with changes (use normalized list when images update)
   useEffect(() => {
     setPreviewSrc(normalized[localIndex] || currentImage)
   }, [normalized, localIndex, currentImage])
+
+  // when preview src changes, show loading state
+  useEffect(() => {
+    setIsImageLoading(true)
+  }, [previewSrc])
 
   // Keep body scroll enabled so left-side app remains scrollable.
   useEffect(() => {
@@ -71,9 +78,11 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
   const prev = () => setLocalIndex((i) => (i > 0 ? i - 1 : normalized.length - 1))
   const next = () => setLocalIndex((i) => (i < normalized.length - 1 ? i + 1 : 0))
 
+  
+
   return (
-    // Right-side reader (fixed). Left app remains interactive beneath because we don't render an overlay.
-    <div className="fixed right-0 top-0 bottom-0 z-50 w-1/2 h-full">
+  // Right-side reader (fixed). Left app remains interactive beneath because we don't render an overlay.
+  <div className="fixed right-0 top-0 bottom-0 z-50 w-2/5 h-full">
       <div className="relative w-full h-full bg-white shadow-2xl p-4 overflow-y-auto">
 
         {/* 右上角按钮组：导出、编辑、关闭（统一样式） */}
@@ -136,13 +145,33 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
           </button>
         </div>
 
+        {/* 固定加载蒙版：覆盖整个阅读器区域并居中显示加载动画，不随滚动 */}
+        {isImageLoading && (
+          <div className="fixed right-0 top-0 bottom-0 w-2/5 z-60 flex items-center justify-center bg-gray-200 bg-opacity-60">
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-12 h-12 border-4 border-gray-300 border-t-purple-600 rounded-full animate-spin" />
+              <div className="text-gray-800 font-medium">图片加载中…</div>
+            </div>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto" ref={scrollRef}>
           {previewSrc ? (
-            <img
-              src={previewSrc}
-              alt={`漫画第 ${localIndex + 1} 页`}
-              className="w-full h-auto rounded-lg shadow mb-4"
-            />
+            <div className="relative w-full mb-4">
+              {/* 使用 next/image 提升加载体验；priority 提升首屏感受；unoptimized 保持不依赖外部配置 */}
+              <Image
+                src={previewSrc}
+                alt={`漫画第 ${localIndex + 1} 页`}
+                width={1600}
+                height={1200}
+                className="w-full h-auto rounded-lg shadow"
+                unoptimized
+                priority
+                onLoadingComplete={() => setIsImageLoading(false)}
+              />
+
+              {/* 加载中的遮罩已迁移到阅读器层级，使用 fixed 覆盖并保持在视口中间（不随滚动） */}
+            </div>
           ) : (
             <div className="w-full h-64 flex items-center justify-center text-gray-400">无图片</div>
           )}

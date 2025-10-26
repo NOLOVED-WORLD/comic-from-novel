@@ -40,7 +40,7 @@ body {
 }
 
 body.reader-open .ai-app {
-  width: 50%;
+  width: 65%;
 }
 
 .fixed-app-bottom {
@@ -50,5 +50,5 @@ body.reader-open .ai-app {
 }
 
 body.reader-open .fixed-app-bottom {
-  width: 50%;
+  width: 60%;
 }

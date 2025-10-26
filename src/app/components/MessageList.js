@@ -1,7 +1,7 @@
 import UserMessage from './UserMessage'
 import AssistantMessage from './AssistantMessage'
 
-export default function MessageList({ messages }) {
+export default function MessageList({ messages, onUpdateMessage }) {
   return (
     <div className="p-5 space-y-6">
       {messages.map((message) => (
@@ -9,7 +9,7 @@ export default function MessageList({ messages }) {
           {message.type === 'user' ? (
             <UserMessage message={message} />
           ) : (
-            <AssistantMessage message={message} />
+            <AssistantMessage message={message} onUpdateMessage={onUpdateMessage} />
           )}
         </div>
       ))}

@@ -1,27 +1,23 @@
 "use client"
 import { useEffect, useState, useRef } from "react"
+import PageEditModal from './PageEditModal'
 
-export default function ComicReaderDrawer({ open, onClose, images, currentIndex, setCurrentIndex }) {
+export default function ComicReaderDrawer({ open, onClose, images, currentIndex, setCurrentIndex, sessionId, messageId, onSave }) {
+  // Keep a normalized src list that includes a cache-busting version param when possible.
+  const [normalized, setNormalized] = useState([])
+
   useEffect(() => {
-    // Keep body scroll enabled so left-side app remains scrollable.
-    if (open) {
-      document.body.classList.add('reader-open')
-    } else {
-      document.body.classList.remove('reader-open')
-    }
-    // cleanup in case component unmounts
-    return () => {
-      document.body.classList.remove('reader-open')
-    }
-  }, [open])
-
-  if (!open) return null
-
-  // Normalize images into src strings (support object with files[0].path, plain path, or full URL)
-  const normalized = (images || []).map((img) => {
-    const raw = img?.files?.[0]?.path || (typeof img === 'string' ? img : '')
-    return /^https?:\/\//i.test(raw) ? raw : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
-  })
+    const now = Date.now()
+    const list = (images || []).map((img) => {
+      const raw = img?.files?.[0]?.path || (typeof img === 'string' ? img : '')
+      const base = /^https?:\/\//i.test(raw) ? raw : `/${raw.replace(/^\/+/, '').replace(/^public\//, '')}`
+      // prefer a stable version if provided (seed or updatedAt), fallback to timestamp when images change
+      const meta = img?.files?.[0]?.meta
+      const version = meta?.seed ?? meta?.updatedAt ?? now
+      return base + (base.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(version)
+    })
+    setNormalized(list)
+  }, [images])
 
   // Use local index state so navigation isn't affected by parent re-renders.
   const [localIndex, setLocalIndex] = useState(currentIndex || 0)
@@ -46,6 +42,32 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
 
   const currentImage = normalized[localIndex]
 
+  const [previewSrc, setPreviewSrc] = useState(currentImage)
+  const [editOpen, setEditOpen] = useState(false)
+  const [editingPage, setEditingPage] = useState(null)
+  const [regenerating, setRegenerating] = useState(false)
+  const [regeneratedArtifact, setRegeneratedArtifact] = useState(null)
+
+  // keep preview in sync with changes (use normalized list when images update)
+  useEffect(() => {
+    setPreviewSrc(normalized[localIndex] || currentImage)
+  }, [normalized, localIndex, currentImage])
+
+  // Keep body scroll enabled so left-side app remains scrollable.
+  useEffect(() => {
+    if (open) {
+      document.body.classList.add('reader-open')
+    } else {
+      document.body.classList.remove('reader-open')
+    }
+    // cleanup in case component unmounts
+    return () => {
+      document.body.classList.remove('reader-open')
+    }
+  }, [open])
+
+  if (!open) return null
+
   const prev = () => setLocalIndex((i) => (i > 0 ? i - 1 : normalized.length - 1))
   const next = () => setLocalIndex((i) => (i < normalized.length - 1 ? i + 1 : 0))
 
@@ -54,19 +76,70 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
     <div className="fixed right-0 top-0 bottom-0 z-50 w-1/2 h-full">
       <div className="relative w-full h-full bg-white shadow-2xl p-4 overflow-y-auto">
 
-        {/* 更小且靠近右上角的圆形关闭按钮 */}
-        <button
-          aria-label="关闭漫画阅读器"
-          onClick={onClose}
-          className="fixed top-3 right-3 z-50 w-10 h-10 flex items-center justify-center bg-white rounded-full text-gray-700 hover:bg-gray-100  focus:outline-none focus:ring-2 focus:ring-purple-300"
-        >
-          <span className="text-base font-semibold">✕</span>
-        </button>
+        {/* 右上角按钮组：导出、编辑、关闭（统一样式） */}
+        <div className="fixed top-3 right-3 z-50 flex items-center gap-2">
+          <button
+            title="导出当前图片"
+            onClick={async () => {
+              try {
+                const url = previewSrc
+                const res = await fetch(url)
+                const blob = await res.blob()
+                const a = document.createElement('a')
+                a.href = URL.createObjectURL(blob)
+                a.download = `page_${localIndex + 1}.jpg`
+                document.body.appendChild(a)
+                a.click()
+                a.remove()
+              } catch (e) {
+                console.error('导出图片失败', e)
+              }
+            }}
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span aria-hidden>⤓</span>
+          </button>
+
+          <button
+            title="编辑脚本"
+            onClick={async () => {
+              // open edit modal: fetch storyboard.json and load page
+              try {
+                const match = (normalized[localIndex] || '').match(/\/comics\/([^\/]+)\/runs\/([^\/]+)\//)
+                if (!match) throw new Error('无法解析运行路径')
+                const sessionSlug = match[1]
+                const runSlug = match[2]
+                const storyboardUrl = `/comics/${sessionSlug}/runs/${runSlug}/storyboard.json`
+                const resp = await fetch(storyboardUrl)
+                if (!resp.ok) throw new Error('未能加载 storyboard.json')
+                const storyboard = await resp.json()
+                const page = storyboard.pages?.[localIndex]
+                if (!page) throw new Error('storyboard 中未找到对应页面')
+                setEditingPage(JSON.parse(JSON.stringify(page)))
+                setEditOpen(true)
+              } catch (e) {
+                console.error('打开编辑器失败', e)
+                alert('打开编辑器失败：' + String(e.message || e))
+              }
+            }}
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span aria-hidden>✎</span>
+          </button>
+
+          <button
+            aria-label="关闭漫画阅读器"
+            onClick={onClose}
+            className="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow border border-gray-200 text-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-300"
+          >
+            <span className="text-base font-semibold">✕</span>
+          </button>
+        </div>
 
         <div className="flex-1 overflow-y-auto" ref={scrollRef}>
-          {currentImage ? (
+          {previewSrc ? (
             <img
-              src={currentImage}
+              src={previewSrc}
               alt={`漫画第 ${localIndex + 1} 页`}
               className="w-full h-auto rounded-lg shadow mb-4"
             />
@@ -74,6 +147,8 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
             <div className="w-full h-64 flex items-center justify-center text-gray-400">无图片</div>
           )}
         </div>
+
+        {/* 操作按钮已合并到右上角按钮组 */}
 
         <div className="flex justify-between items-center mt-3">
           <button
@@ -92,6 +167,19 @@ export default function ComicReaderDrawer({ open, onClose, images, currentIndex,
             下一页
           </button>
         </div>
+        {/* 编辑弹窗（独立组件） */}
+        <PageEditModal
+          open={editOpen}
+          onClose={() => setEditOpen(false)}
+          editingPage={editingPage}
+          setEditingPage={setEditingPage}
+          previewSrc={previewSrc}
+          setPreviewSrc={setPreviewSrc}
+          localIndex={localIndex}
+          normalized={normalized}
+          sessionId={sessionId}
+          onSave={onSave}
+        />
       </div>
     </div>
   )

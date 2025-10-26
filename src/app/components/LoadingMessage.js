@@ -25,7 +25,7 @@ export default function LoadingMessage() {
                 
                 <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-100">
                   <p className="text-xs text-blue-700">
-                    💡 AI正在分析文本、规划分镜并绘制画面，这通常需要10-50分钟，请耐心等待...
+                    💡 AI正在分析文本、规划分镜并绘制画面，这通常需要5-15分钟，请耐心等待...
                   </p>
                 </div>
               </div>

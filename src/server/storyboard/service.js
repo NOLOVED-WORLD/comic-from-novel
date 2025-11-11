@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { DEFAULT_PAGE_SIZE, PageSizeSchema, StoryboardSchema } from "@/server/storyboard/schema";
 import { env } from "@/server/config/env";
 import { createChildLogger } from "@/server/lib/logger";
@@ -5,6 +6,7 @@ import { resolveStoryboardProvider } from "@/server/llm/providers/storyboardProv
 import { buildStoryboardPrompt } from "@/server/storyboard/prompt";
 
 const log = createChildLogger({ module: "storyboard.service" });
+const MAX_SCHEMA_RETRIES = 3;
 
 function stripNullFields(value) {
     if (Array.isArray(value)) {
@@ -95,61 +97,87 @@ export async function generateStoryboard(payload, options = {}) {
         excerptPreview: meta.excerptPreview
     }, "Requesting storyboard from LLM provider");
 
-    try {
-        const response = await client.chat.completions.create({
-            model,
-            temperature,
-            response_format: { type: "json_object" },
-            messages: [{ role: "system", content: system }, { role: "user", content: user }],
-            max_tokens: 32 * 1024
-        });
+    for (let attempt = 1; attempt <= MAX_SCHEMA_RETRIES; attempt++) {
+        try {
+            const response = await client.chat.completions.create({
+                model,
+                temperature,
+                response_format: { type: "json_object" },
+                messages: [{ role: "system", content: system }, { role: "user", content: user }],
+                max_tokens: 32 * 1024
+            });
 
-        const message = response?.choices?.[0]?.message?.content || "{}";
-        log.debug({
-            finishReason: response?.choices?.[0]?.finish_reason,
-            model: response?.model,
-            usage: response?.usage,
-            provider
-        }, "Received storyboard metadata from provider");
-        log.debug({
-            provider,
-            sessionId,
-            runId,
-            rawContent: message
-        }, "Storyboard raw content from provider");
+            const message = response?.choices?.[0]?.message?.content || "{}";
+            log.debug({
+                finishReason: response?.choices?.[0]?.finish_reason,
+                model: response?.model,
+                usage: response?.usage,
+                provider,
+                attempt
+            }, "Received storyboard metadata from provider");
+            log.debug({
+                provider,
+                sessionId,
+                runId,
+                attempt,
+                rawContent: message
+            }, "Storyboard raw content from provider");
 
-        const json = stripNullFields(JSON.parse(message));
+            const json = stripNullFields(JSON.parse(message));
 
-        const storyboard = StoryboardSchema.parse({
-            ...json,
-            pageSize: json.pageSize ?? resolvedPageSize,
-            pages: Array.isArray(json.pages)
-                ? json.pages.map(page => ({
-                    ...page,
-                    size: page?.size ?? resolvedPageSize
-                }))
-                : json.pages
-        });
-        const pageCount = storyboard.pages.length;
-        const panelCount = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
-        log.info({
-            pageCount,
-            panelCount,
-            provider,
-            model,
-            pageSize: storyboard.pageSize,
-            sessionId,
-            runId
-        }, "Storyboard parsed and validated");
-        return {
-            storyboard,
-            provider,
-            model,
-            promptMeta: meta
-        };
-    } catch (error) {
-        log.error({ err: error, provider, model, sessionId, runId }, "Failed to generate storyboard");
-        throw error;
+            const storyboard = StoryboardSchema.parse({
+                ...json,
+                pageSize: json.pageSize ?? resolvedPageSize,
+                pages: Array.isArray(json.pages)
+                    ? json.pages.map(page => ({
+                        ...page,
+                        size: page?.size ?? resolvedPageSize
+                    }))
+                    : json.pages
+            });
+            const pageCount = storyboard.pages.length;
+            const panelCount = storyboard.pages.reduce((sum, page) => sum + page.panels.length, 0);
+            log.info({
+                pageCount,
+                panelCount,
+                provider,
+                model,
+                pageSize: storyboard.pageSize,
+                sessionId,
+                runId,
+                attempt
+            }, "Storyboard parsed and validated");
+            return {
+                storyboard,
+                provider,
+                model,
+                promptMeta: meta
+            };
+        } catch (error) {
+            const isSchemaError = error instanceof ZodError;
+            const remainingRetries = MAX_SCHEMA_RETRIES - attempt;
+            if (isSchemaError && remainingRetries > 0) {
+                log.warn({
+                    err: error,
+                    provider,
+                    model,
+                    sessionId,
+                    runId,
+                    attempt,
+                    remainingRetries
+                }, "Storyboard schema validation failed, retrying with a new completion");
+                continue;
+            }
+            log.error({
+                err: error,
+                provider,
+                model,
+                sessionId,
+                runId,
+                attempt
+            }, "Failed to generate storyboard");
+            throw error;
+        }
     }
 }
 

@@ -93,6 +93,11 @@ function buildSystemPrompt(pageSize) {
   "focus"?: string
 }`,
     `Dialogue = {"who": string, "text": string}`,
+    "⚠️结构与取值硬性约束：所有上述字段必须完整输出并严格遵循类型，禁止缺省、输出 null/undefined 或增删字段；若暂缺信息，请以 \"TBD\" 作为字符串占位。",
+    "所有数组字段（themes、roles、relationships、narrativeOutline、pageIds、pages、panels、characters、dialogue 等）都必须显式输出数组，就算为空也要写 []，且需遵守 Schema 的长度限制：pages 1~16、Page.panels 1~12、NarrativeBeat.pageIds 至少 1。",
+    `Page.size 必须与 Storyboard.pageSize 同步且保持 "${pageSize}" 这种 <width>x<height> 纯数字格式，禁止加入单位或其他描述；其他枚举字段（style、layout、Panel.shot 等）只能使用上方列出的取值，不得自创。`,
+    "Role.appearance 的 physique / features / attire / palette 以及 personality.*、continuity.*、transition.* 等必填字符串都要提供清晰描述，不能留空；无可写内容时同样用 \"TBD\"。",
+    "relationships、dialogue 等可为空的列表若没有内容必须输出空数组，不能省略字段。",
     "themes 输出 2~4 个关键词；personality.traits 保持 3~5 个关键词；visualCard 使用 6~12 个英文关键词用逗号分隔。",
     "必须复用记忆快照中的角色外观、称谓、关系与既有长期事实；若片段提供新增细节，请在 synopsis/continuity 中说明新增点，但不得与快照冲突。",
     "Page.timeline / Page.layout / Page.mood 用充足中文描述页面的阅读节奏与氛围；continuity 描述上一页/下一页的衔接。",
